@@ -423,3 +423,6 @@ button { font: inherit; }
   thead th { position: static; }
   table, section { break-inside: avoid; }
 }
+
+.badge { display: inline-block; line-height: 0; }
+.badge img { display: block; height: 56px; width: auto; }
