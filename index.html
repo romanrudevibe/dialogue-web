@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIALOGUE — a synthesizer for Mac and iPad</title>
+<meta name="description" content="DIALOGUE is a synthesizer for Mac and iPad with eight voice modes and a 16-step sequencer. Audio Unit and VST3.">
+<meta name="theme-color" content="#c6c7c4">
+<link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="bar">
+  <a class="bar__logo" href="#top" aria-label="DIALOGUE, to top">
+    <img src="assets/logo.svg" alt="" width="582" height="78">
+  </a>
+  <nav class="bar__nav" aria-label="Sections">
+    <a href="#depth">Depth</a>
+    <a href="#panel">Panel</a>
+    <a href="#sounds">Sounds</a>
+    <a href="#status">Status</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <h1>Eight voice modes.<br>One Depth knob.</h1>
+    <p class="lead">DIALOGUE is a synthesizer for Mac and iPad with a 16-step sequencer. It runs as an Audio Unit and as VST3.</p>
+    <p class="note"><span class="led" aria-hidden="true"></span>Version 0.2.11, a listening preview. Not a commercial release.</p>
+  </section>
+
+  <figure class="shot" id="panel">
+    <div class="shot__scroll">
+      <img
+        src="assets/panel-1448.jpg"
+        srcset="assets/panel-724.jpg 724w, assets/panel-1448.jpg 1448w, assets/panel-2896.jpg 2896w"
+        sizes="(min-width: 1100px) 1100px, max(100vw, 760px)"
+        width="1448" height="1086"
+        alt="The DIALOGUE front panel: a grey faceplate with oscillators, filter, envelopes, voice mode buttons, a 16-step sequencer and a keyboard.">
+    </div>
+    <figcaption>The real interface, rendered from the app’s own code.</figcaption>
+  </figure>
+
+  <section class="block" id="depth" aria-labelledby="depth-h">
+    <div class="block__text">
+      <h2 id="depth-h">Depth changes meaning with the mode</h2>
+      <p>In Poly it inverts chords. In Unison it detunes. In Chord it picks the chord type. In Delay it sets the time between voices. The display always says which one you are turning.</p>
+      <p class="small">This demo uses the same wording as the plugin. Delay is shown at 120 BPM.</p>
+    </div>
+
+    <div class="demo" data-demo>
+      <div class="demo__modes" role="radiogroup" aria-label="Voice mode">
+        <button type="button" role="radio" aria-checked="true"  data-mode="0">Poly</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="1">Duo</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="2">Unison</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="3">Mono</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="4">Chord</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="5">Delay</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="6">Arp</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="7">Sidechain</button>
+      </div>
+
+      <div class="demo__depth">
+        <label for="depth">Depth</label>
+        <input id="depth" type="range" min="0" max="100" value="50" step="1">
+      </div>
+
+      <output class="lcd" for="depth" aria-live="polite">
+        <span class="lcd__title" data-title></span>
+        <span class="lcd__value" data-value></span>
+      </output>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="play-h">
+    <div class="block__text">
+      <h2 id="play-h">Played from one strip</h2>
+      <p>Voice mode, pitch bend, octave and sequencer transport sit together. Below them, sixteen steps and the keyboard.</p>
+    </div>
+    <div class="strips">
+      <div class="scroller" tabindex="0" role="group" aria-label="Voice mode, pitch and transport strip, scrolls sideways">
+        <img src="assets/crop-performance.jpg" width="2896" height="260" loading="lazy"
+             alt="Voice mode buttons Poly to Sidechain, a pitch bend slider, octave down and up, and sequencer play, record, tie and clear.">
+      </div>
+      <div class="scroller" tabindex="0" role="group" aria-label="Sequencer strip, scrolls sideways">
+        <img src="assets/crop-sequencer.jpg" width="2896" height="330" loading="lazy"
+             alt="Sixteen sequencer step buttons above the start of the keyboard.">
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="sounds" aria-labelledby="sounds-h">
+    <div class="block__text">
+      <h2 id="sounds-h">26 factory sounds</h2>
+      <p>Eight come from the author, eighteen from the workshop set. Presets use the MINI Dialogue Native format, so a bank is a single file.</p>
+    </div>
+    <ul class="sounds" aria-label="Factory sounds">
+      <li>Alien</li><li>Analog Bass</li><li>Blue Organ</li><li>Heavy Chord</li>
+      <li>King Arthur Chords</li><li>Kwaken</li><li>Monotrone</li><li>The Chase</li>
+      <li>Classic Saw Bass</li><li>Round Sub Bass</li><li>Hollow Pulse Bass</li><li>Resonant Acid Bass</li>
+      <li>Octave Bass</li><li>Detuned Saw Lead</li><li>Pulse Lead</li><li>Soft Triangle Lead</li>
+      <li>Hard Sync Lead</li><li>Fifth Lead</li><li>Warm Saw Pad</li><li>Brass Stab</li>
+      <li>Soft Brass</li><li>Filtered Pluck</li><li>Short Synth Keys</li><li>Hollow Organ</li>
+      <li>Noise Sweep</li><li>Resonant S&amp;H-style Steps</li>
+    </ul>
+  </section>
+
+  <section class="block" id="status" aria-labelledby="status-h">
+    <div class="block__text">
+      <h2 id="status-h">What you get</h2>
+      <p>Version 0.2.11 is an engineering and listening preview. Expect rough edges.</p>
+    </div>
+    <dl class="facts">
+      <div><dt>Plug-in formats</dt><dd>Audio Unit v3, VST3</dd></div>
+      <div><dt>Platforms</dt><dd>macOS 13 or later, iPadOS 16 or later, Apple silicon</dd></div>
+      <div><dt>Parameters</dt><dd>49</dd></div>
+      <div><dt>Voice modes</dt><dd>Poly, Duo, Unison, Mono, Chord, Delay, Arp, Sidechain</dd></div>
+      <div><dt>Sequencer</dt><dd>16 steps with tie and clear</dd></div>
+      <div><dt>Sound engine</dt><dd>C++17 core, SwiftUI interface</dd></div>
+    </dl>
+    <p class="cta"><a class="button" href="https://github.com/romanrudevibe/DIALOGUE">Source on GitHub</a></p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <img src="assets/logo.svg" alt="DIALOGUE" width="582" height="78">
+  <p class="small">An independent project. Not affiliated with any hardware maker.</p>
+</footer>
+
+<script src="demo.js" defer></script>
+</body>
+</html>
