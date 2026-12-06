@@ -19,39 +19,18 @@ const readout = (mode, d) => {
   }
 };
 
-const demo = document.querySelector("[data-demo]");
-if (demo) {
-  const buttons = [...demo.querySelectorAll("[data-mode]")];
-  const depth = demo.querySelector("#depth");
-  const title = demo.querySelector("[data-title]");
-  const value = demo.querySelector("[data-value]");
-  let mode = 0;
-
+const lcd = document.querySelector("[data-lcd]");
+const depth = document.querySelector("#depth");
+const synth = window.dialogueState;
+if (lcd && depth && synth) {
+  const title = lcd.querySelector("[data-title]");
+  const value = lcd.querySelector("[data-value]");
   const render = () => {
-    const [t, v] = readout(mode, Number(depth.value) / 100);
+    const [t, v] = readout(synth.mode, synth.depth);
     title.textContent = t;
     value.textContent = v;
   };
-
-  const select = (index, focus) => {
-    mode = index;
-    buttons.forEach((b, i) => {
-      b.setAttribute("aria-checked", String(i === index));
-      b.tabIndex = i === index ? 0 : -1;
-    });
-    if (focus) buttons[index].focus();
-    render();
-  };
-
-  buttons.forEach((b, i) => {
-    b.addEventListener("click", () => select(i, false));
-    b.addEventListener("keydown", (e) => {
-      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      select((i + step + buttons.length) % buttons.length, true);
-    });
-  });
-  depth.addEventListener("input", render);
-  select(0, false);
+  depth.addEventListener("input", () => { synth.depth = Number(depth.value) / 100; render(); });
+  window.dialogueOnState(render);
+  render();
 }
