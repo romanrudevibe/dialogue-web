@@ -19,8 +19,9 @@ python3 -m http.server 8765   # then open http://localhost:8765
 ## Notes
 
 - The panel is interactive (`panel.js`): knobs, switches, pads, keys, sequencer and pitch bend. Nothing animates on its own.
-- Sound is recorded from the real DIALOGUE engine: `tools/render.cpp` includes `Native/Core/Engine.hpp` from the app repo and renders 9 notes for each of the 26 factory presets. `tools/render-samples.py <path to DIALOGUE repo>` builds it and writes AAC files to `assets/samples/` (4.4 MB) with `presets.json`. The browser pitch-shifts the nearest sample.
-- Only Master, Cutoff, Resonance, Attack and Release change the sound (WebAudio filter and gain). Other knobs only move. A live engine would need the C++ core compiled to WebAssembly (Emscripten).
+- Sound is the real DIALOGUE engine: `tools/wasm/engine_api.cpp` wraps `Native/Core/Engine.hpp` and `tools/wasm/build.sh <path to DIALOGUE repo>` compiles it with Emscripten to `assets/engine/dialogue.wasm` (about 70 KB, committed). `assets/engine/worklet.js` runs it in an AudioWorklet. `assets/presets.json` holds the 26 factory presets (parameters only), taken from `Factory.dialoguebank`.
+- Panel values map to engine parameters in `ENGINE` and `TOGGLES` in `panel.js`. Voice modes, arp, delay, Hold (sustain pedal CC 64) and pitch bend are handled by the engine. The 16-step sequencer and REC/TIE live in `panel.js` (the engine has no sequencer).
+- Rebuild after the engine changes. Emscripten from Homebrew needs a config file pointing `LLVM_ROOT` and `BINARYEN_ROOT` at its `libexec`, passed with `EM_CONFIG`.
 - The LCD uses a monospace font on purpose: it reproduces the product's own display.
 - Knob scaling follows the manual (e.g. cutoff 20 Hz to 20 kHz, double-click sets zero clamped to the minimum).
 - `manual.html` is a separate page built from `assets/DIALOGUE-User-Manual-EN.pdf`. Regenerate it by hand when the manual changes.

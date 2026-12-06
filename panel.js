@@ -1,5 +1,5 @@
 // Interactive, reduced DIALOGUE panel. Coordinates are measured on the 1448 x 1086 panel render.
-// The sound is a small WebAudio model, not the plug-in engine.
+// The sound is the real DIALOGUE engine (C++), compiled to WebAssembly and run in an AudioWorklet.
 
 const W = 1448;
 const H = 1086;
@@ -59,32 +59,34 @@ const KNOBS = [
   { id: "shape1", label: "VCO 1 SHAPE", x: 389, y: 171, r: 30, v: 0.1, fmt: fmtPct },
   { id: "shape2", label: "VCO 2 SHAPE", x: 389, y: 315, r: 30, v: 0.1, fmt: fmtPct },
   { id: "crossMod", label: "CROSS MOD", x: 170, y: 459, r: 30, v: 0, fmt: fmtPct },
-  { id: "pitchEg", label: "PITCH EG", x: 243, y: 459, r: 30, v: 0.5, zero: 0.5, fmt: (v) => `${((v - 0.5) * 48).toFixed(1)} ST` },
+  { id: "pitchEg", label: "PITCH EG", x: 243, y: 459, r: 30, v: 0.5, zero: 0.5, fmt: (v) => `${((v - 0.5) * 96).toFixed(1)} ST` },
   { id: "hiPass", label: "DELAY HI PASS", x: 1382, y: 171, r: 30, v: 0, fmt: fmtPct },
 ];
 
 // Toggles: wave (saw, triangle, square) and octave (16', 8', 4', 2').
 const TOGGLES = [
-  { id: "wave1", label: "VCO 1 WAVE", x: 157, y: 143, w: 26, h: 56, n: 3, v: 0, names: ["SAW", "TRIANGLE", "SQUARE"] },
-  { id: "oct1", label: "VCO 1 OCTAVE", x: 230, y: 143, w: 26, h: 56, n: 4, v: 1, names: ["16'", "8'", "4'", "2'"] },
-  { id: "wave2", label: "VCO 2 WAVE", x: 157, y: 287, w: 26, h: 56, n: 3, v: 0, names: ["SAW", "TRIANGLE", "SQUARE"] },
-  { id: "oct2", label: "VCO 2 OCTAVE", x: 230, y: 287, w: 26, h: 56, n: 4, v: 1, names: ["16'", "8'", "4'", "2'"] },
-  { id: "sync", label: "SYNC", x: 303, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"] },
-  { id: "ring", label: "RING", x: 376, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"] },
-  { id: "pole", label: "FILTER SLOPE", x: 618, y: 431, w: 26, h: 56, n: 2, v: 0, names: ["4-POLE", "2-POLE"] },
-  { id: "keyTrack", label: "KEY TRACK", x: 678, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"] },
-  { id: "velocity", label: "VELOCITY", x: 737, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"] },
-  { id: "routing", label: "ROUTING", x: 1140, y: 287, w: 26, h: 56, n: 3, v: 1, names: ["POST FILTER", "PRE FILTER", "BYPASS"], led: [1184, [295, 315, 334]] },
-  { id: "lfoWave", label: "LFO WAVE", x: 814, y: 431, w: 26, h: 56, n: 3, v: 0, names: ["SAW", "TRIANGLE", "SQUARE"] },
-  { id: "egMod", label: "EG MOD", x: 897, y: 431, w: 26, h: 56, n: 3, v: 2, names: ["INT", "RATE", "OFF"] },
-  { id: "target", label: "LFO TARGET", x: 1174, y: 431, w: 26, h: 56, n: 3, v: 2, names: ["PITCH", "SHAPE", "CUTOFF"], led: [1219, [439, 458, 478]] },
+  { id: "wave1", label: "VCO 1 WAVE", x: 157, y: 143, w: 26, h: 56, n: 3, v: 0, names: ["SAW", "TRIANGLE", "SQUARE"], eng: "wave1" },
+  { id: "oct1", label: "VCO 1 OCTAVE", x: 230, y: 143, w: 26, h: 56, n: 4, v: 1, names: ["16'", "8'", "4'", "2'"], eng: "octave1" },
+  { id: "wave2", label: "VCO 2 WAVE", x: 157, y: 287, w: 26, h: 56, n: 3, v: 0, names: ["SAW", "TRIANGLE", "SQUARE"], eng: "wave2" },
+  { id: "oct2", label: "VCO 2 OCTAVE", x: 230, y: 287, w: 26, h: 56, n: 4, v: 1, names: ["16'", "8'", "4'", "2'"], eng: "octave2" },
+  { id: "sync", label: "SYNC", x: 303, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"], eng: "sync", inv: true },
+  { id: "ring", label: "RING", x: 376, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"], eng: "ring", inv: true },
+  { id: "pole", label: "FILTER SLOPE", x: 618, y: 431, w: 26, h: 56, n: 2, v: 0, names: ["4-POLE", "2-POLE"], eng: "poles", inv: true },
+  { id: "keyTrack", label: "KEY TRACK", x: 678, y: 431, w: 26, h: 56, n: 3, v: 1, names: ["100%", "50%", "0%"], eng: "keyTrack", inv: true, scale: 0.5 },
+  { id: "velocity", label: "VELOCITY", x: 737, y: 431, w: 26, h: 56, n: 3, v: 2, names: ["100%", "50%", "0%"], eng: "filterVelocity", inv: true },
+  { id: "routing", label: "ROUTING", x: 1140, y: 287, w: 26, h: 56, n: 3, v: 1, names: ["POST FILTER", "PRE FILTER", "BYPASS"], eng: "delayRouting", inv: true, led: [1184, [295, 315, 334]] },
+  { id: "lfoWave", label: "LFO WAVE", x: 814, y: 431, w: 26, h: 56, n: 3, v: 0, names: ["SAW", "TRIANGLE", "SQUARE"], eng: "lfoWave" },
+  { id: "egMod", label: "EG MOD", x: 897, y: 431, w: 26, h: 56, n: 3, v: 2, names: ["INT", "RATE", "OFF"], eng: "lfoEgMod", inv: true },
+  { id: "target", label: "LFO TARGET", x: 1174, y: 431, w: 26, h: 56, n: 3, v: 2, names: ["PITCH", "SHAPE", "CUTOFF"], eng: "lfoTarget", inv: true, led: [1219, [439, 458, 478]] },
 ];
+
+const toEngine = (t, pos) => (t.inv ? t.n - 1 - pos : pos) * (t.scale ?? 1);
+const fromEngine = (t, x) => { const k = Math.min(t.n - 1, Math.max(0, Math.round(x / (t.scale ?? 1)))); return t.inv ? t.n - 1 - k : k; };
 
 const p = Object.fromEntries(KNOBS.map((k) => [k.id, k.v]));
 const sw = Object.fromEntries(TOGGLES.map((t) => [t.id, t.v]));
 const state = { mode: 0, octave: 2, playing: false, step: 0, preset: 8, bend: 0 };
 let bank = null;
-let loaded = null;
 state.notes = [0, 0, 7, 3, 0, 10, 5, 7, 0, 0, 7, 12, 0, 10, 5, 3];
 state.tie = Array(16).fill(false);
 state.hold = false;
@@ -135,74 +137,88 @@ const showLcd = (title, value) => {
 };
 
 // ---------- sound: recordings of the real DIALOGUE engine (tools/render-samples.py) ----------
-let ac, filter, master, bendSrc, buffers = [];
-let loadToken = 0;
+// ---------- live engine ----------
+let ac, node;
+let ids = [];
+let ev = [];
+const queue = [];
+const send = (m) => (node ? node.port.postMessage(m) : queue.push(m));
 const audio = () => {
   if (ac) return ac;
-  ac = new AudioContext();
-  filter = ac.createBiquadFilter();
-  filter.type = "lowpass";
-  master = ac.createGain();
-  filter.connect(master).connect(ac.destination);
-  bendSrc = ac.createConstantSource();
-  bendSrc.start();
+  ac = new AudioContext({ latencyHint: "interactive" });
+  (async () => {
+    await ac.audioWorklet.addModule("assets/engine/worklet.js?v=9");
+    const module = await WebAssembly.compile(await (await fetch("assets/engine/dialogue.wasm?v=9")).arrayBuffer());
+    const n = new AudioWorkletNode(ac, "dialogue", { outputChannelCount: [2], processorOptions: { module, rate: ac.sampleRate } });
+    const gain = new GainNode(ac, { gain: 3 });
+    const limiter = new DynamicsCompressorNode(ac, { threshold: -10, knee: 6, ratio: 12, attack: 0.002, release: 0.1 });
+    n.connect(gain).connect(limiter).connect(ac.destination);
+    n.port.onmessage = ({ data }) => {
+      if (data.t !== "ready") return;
+      node = n;
+      n.port.postMessage({ t: "all", v: ev });
+      queue.splice(0).forEach((m) => n.port.postMessage(m));
+    };
+  })().catch((e) => { console.error(e); showLcd("AUDIO", "NOT AVAILABLE"); });
   return ac;
 };
-const applyAudio = () => {
-  if (!ac || !loaded) return;
-  const t = ac.currentTime;
-  // The recording is already filtered by the preset, so the knob only darkens it below its stored position.
-  filter.frequency.setTargetAtTime(cutoffHz(clamp(p.cutoff + (1 - loaded.cutoff))), t, 0.02);
-  filter.Q.value = 0.707 + Math.max(0, p.res - loaded.res) * 14;
-  master.gain.setTargetAtTime((p.master / Math.max(0.05, loaded.master)) * 0.9, t, 0.02);
-  bendSrc.offset.setTargetAtTime(state.bend * 200, t, 0.01);
+const setEngine = (id, value) => {
+  const i = ids.indexOf(id);
+  if (i < 0) return;
+  ev[i] = value;
+  send({ t: "p", i, v: value });
 };
-const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
-const envTime = (v, lo, hi) => lo * (hi / lo) ** v;
-const ATK = (v) => envTime(v, ...T_ATTACK);
-const SLOW = (v) => envTime(v, ...T_SLOW);
+const lerpLog = (v, [lo, hi]) => lo * (hi / lo) ** v;
 const baseMidi = () => 48 + (state.octave - 2) * 12;
 
-const voices = new Map();
-const monophonic = () => state.mode === 2 || state.mode === 3;
-const noteOn = (id, midi) => {
-  const a = audio();
-  a.resume();
-  if (!buffers.length) return;
-  if (voices.has(id)) noteOff(id, true);
-  if (monophonic()) [...voices.keys()].forEach((k) => noteOff(k, true));
-  const notes = bank.notes;
-  const index = notes.reduce((best, n, i) => (Math.abs(n - midi) < Math.abs(notes[best] - midi) ? i : best), 0);
-  const src = a.createBufferSource();
-  src.buffer = buffers[index];
-  src.playbackRate.value = 2 ** ((midi - notes[index]) / 12);
-  bendSrc.connect(src.detune);
-  const g = a.createGain();
-  const extra = Math.max(0, ATK(p.aA) - ATK(loaded.aA));
-  if (extra > 0.002) { g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(1, a.currentTime + extra); }
-  src.connect(g).connect(filter);
-  src.start();
-  src.onended = () => { try { bendSrc.disconnect(src.detune); } catch {} voices.delete(id); };
-  voices.set(id, { src, g });
-};
-const noteOff = (id, quick = false) => {
-  const v = voices.get(id);
-  if (!v) return;
-  voices.delete(id);
-  const t = ac.currentTime;
-  const rel = quick ? 0.02 : SLOW(p.aR);
-  v.g.gain.cancelScheduledValues(t);
-  v.g.gain.setValueAtTime(v.g.gain.value, t);
-  v.g.gain.setTargetAtTime(0, t, rel / 4);
-  v.src.stop(t + rel + 0.15);
+// Knob position (0..1) to the engine's own units, and back for presets.
+const ENGINE = {
+  master: ["gain", (v) => v, (r) => r],
+  tempo: ["bpm", bpmOf, (r) => (r - 20) / 280],
+  pitch1: ["tune1", (v) => v * 24 - 12, (r) => (r + 12) / 24],
+  pitch2: ["tune2", (v) => v * 24 - 12, (r) => (r + 12) / 24],
+  mix1: ["level1", (v) => v, (r) => r],
+  mix2: ["level2", (v) => v, (r) => r],
+  noise: ["noise", (v) => v, (r) => r],
+  cutoff: ["cutoff", cutoffHz, (r) => Math.log(r / 20) / Math.log(1000)],
+  res: ["resonance", (v) => v, (r) => r],
+  egInt: ["egAmount", (v) => v * 16 - 8, (r) => (r + 8) / 16],
+  aA: ["attack", (v) => lerpLog(v, T_ATTACK), (r) => Math.log(r / T_ATTACK[0]) / Math.log(T_ATTACK[1] / T_ATTACK[0])],
+  aD: ["decay", (v) => lerpLog(v, T_SLOW), (r) => Math.log(r / T_SLOW[0]) / Math.log(T_SLOW[1] / T_SLOW[0])],
+  aS: ["sustain", (v) => v, (r) => r],
+  aR: ["release", (v) => lerpLog(v, T_SLOW), (r) => Math.log(r / T_SLOW[0]) / Math.log(T_SLOW[1] / T_SLOW[0])],
+  fA: ["egAttack", (v) => lerpLog(v, T_ATTACK), (r) => Math.log(r / T_ATTACK[0]) / Math.log(T_ATTACK[1] / T_ATTACK[0])],
+  fD: ["egDecay", (v) => lerpLog(v, T_SLOW), (r) => Math.log(r / T_SLOW[0]) / Math.log(T_SLOW[1] / T_SLOW[0])],
+  fS: ["egSustain", (v) => v, (r) => r],
+  fR: ["egRelease", (v) => lerpLog(v, T_SLOW), (r) => Math.log(r / T_SLOW[0]) / Math.log(T_SLOW[1] / T_SLOW[0])],
+  dTime: ["delayTime", (v) => lerpLog(v, [0.01, 1.5]), (r) => Math.log(r / 0.01) / Math.log(150)],
+  dFb: ["delayFeedback", (v) => v * 0.9, (r) => r / 0.9],
+  dMix: ["delayMix", (v) => v * 0.7, (r) => r / 0.7],
+  depth: ["voiceDepth", (v) => v, (r) => r],
+  lfoRate: ["lfoRate", (v) => 0.05 * 400 ** v, (r) => Math.log(r / 0.05) / Math.log(400)],
+  lfoInt: ["lfoDepth", (v) => v * 4, (r) => r / 4],
+  shape1: ["shape1", (v) => v, (r) => r],
+  shape2: ["shape2", (v) => v, (r) => r],
+  crossMod: ["crossMod", (v) => v, (r) => r],
+  pitchEg: ["pitchEg", (v) => v * 96 - 48, (r) => (r + 48) / 96],
+  hiPass: ["delayHighPass", (v) => 20000 * v ** 3, (r) => (r / 20000) ** (1 / 3)],
 };
 
-const loadSamples = async (n) => {
-  const token = ++loadToken;
-  const a = audio();
-  const files = bank.notes.map((note) => fetch(`assets/samples/${String(n).padStart(2, "0")}_${note}.m4a`).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b)));
-  const decoded = await Promise.all(files);
-  if (token === loadToken) buffers = decoded;
+const sounding = new Map();
+const noteOn = (id, midi, velocity = 0.85) => {
+  audio().resume();
+  if (sounding.has(id)) send({ t: "n", k: sounding.get(id), v: 0, d: 0 });
+  sounding.set(id, midi);
+  send({ t: "n", k: midi, v: velocity, d: 1 });
+};
+const noteOff = (id) => {
+  if (!sounding.has(id)) return;
+  send({ t: "n", k: sounding.get(id), v: 0, d: 0 });
+  sounding.delete(id);
+};
+const sendBend = () => {
+  const value = 8192 + Math.round(state.bend * 8191);
+  send({ t: "m", s: 0xe0, a: value & 127, b: value >> 7 });
 };
 
 // ---------- knobs ----------
@@ -212,7 +228,7 @@ const setParam = (k, v, announce = true) => {
   p[k.id] = clamp(v);
   k.dial.style.transform = `rotate(${angle(p[k.id])}deg)`;
   k.el.setAttribute("aria-valuenow", Math.round(p[k.id] * 100));
-  applyAudio();
+  if (ENGINE[k.id]) setEngine(ENGINE[k.id][0], ENGINE[k.id][1](p[k.id]));
   if (!announce) return;
   if (k.id === "depth") {
     const [t, val] = depthReadout(state.mode, p.depth, bpm());
@@ -271,6 +287,7 @@ TOGGLES.forEach((t) => {
   };
   el.addEventListener("click", () => {
     sw[t.id] = (sw[t.id] + 1) % t.n;
+    setEngine(t.eng, toEngine(t, sw[t.id]));
     draw();
     showLcd(t.label, t.names[sw[t.id]]);
   });
@@ -284,6 +301,7 @@ const voicePads = [38, 123, 208, 293, 378, 463, 548, 633].map((x, i) => {
   b.setAttribute("aria-pressed", "false");
   b.addEventListener("click", () => {
     state.mode = i;
+    setEngine("voiceMode", i + 1);
     refresh();
     const [t, v] = depthReadout(i, p.depth, bpm());
     showLcd(t, v);
@@ -317,14 +335,12 @@ const tiePad = pad("Tie steps", 1270, 574, 62, 42);
 const holdPad = pad("Hold", 41, 431, 56, 56);
 recPad.addEventListener("click", () => { state.rec = !state.rec; state.cursor = 0; refresh(); showLcd("REC", state.rec ? "PLAY KEYS" : "OFF"); });
 tiePad.addEventListener("click", () => { state.tieMode = !state.tieMode; refresh(); showLcd("TIE", state.tieMode ? "TAP STEPS" : "OFF"); });
-const held = new Set();
 holdPad.addEventListener("click", () => {
   state.hold = !state.hold;
-  if (!state.hold) { held.forEach((id) => noteOff(id)); held.clear(); }
+  send({ t: "m", s: 0xb0, a: 64, b: state.hold ? 127 : 0 });
   refresh();
   showLcd("HOLD", state.hold ? "ON" : "OFF");
 });
-const release = (id) => { if (state.hold) held.add(id); else noteOff(id); };
 const record = (offset) => {
   if (!state.rec) return;
   const i = state.playing ? (state.step + 15) % 16 : state.cursor;
@@ -372,33 +388,21 @@ playPad.addEventListener("click", () => {
   if (state.playing) stopClock(); else startClock();
 });
 
-// ---------- factory presets: values come straight from Factory.dialoguebank ----------
-const ln = (x, lo, hi) => clamp(Math.log(x / lo) / Math.log(hi / lo));
-const FROM_PRESET = {
-  master: (r) => r.gain, tempo: (r) => (r.bpm - 20) / 280,
-  pitch1: (r) => (r.tune1 + 12) / 24, pitch2: (r) => (r.tune2 + 12) / 24,
-  mix1: (r) => r.level1, mix2: (r) => r.level2, noise: (r) => r.noise,
-  cutoff: (r) => ln(r.cutoff, 20, 20000), res: (r) => r.resonance, egInt: (r) => (r.egAmount + 8) / 16,
-  aA: (r) => ln(r.attack, ...T_ATTACK), aD: (r) => ln(r.decay, ...T_SLOW), aS: (r) => r.sustain, aR: (r) => ln(r.release, ...T_SLOW),
-  fA: (r) => ln(r.egAttack, ...T_ATTACK), fD: (r) => ln(r.egDecay, ...T_SLOW), fS: (r) => r.egSustain, fR: (r) => ln(r.egRelease, ...T_SLOW),
-  dTime: (r) => ln(r.delayTime, 0.01, 1.5), dFb: (r) => r.delayFeedback / 0.9, dMix: (r) => r.delayMix / 0.7,
-  depth: (r) => r.voiceDepth, lfoRate: (r) => ln(r.lfoRate, 0.05, 20), lfoInt: (r) => r.lfoDepth / 4,
-};
-const TOGGLE_FROM = { wave1: "wave1", oct1: "octave1", wave2: "wave2", oct2: "octave2" };
-
-const loadPreset = async (i) => {
+// ---------- factory presets: parameter values come straight from Factory.dialoguebank ----------
+const loadPreset = (i) => {
   const count = bank.presets.length;
   state.preset = (i + count) % count;
   const pr = bank.presets[state.preset];
-  KNOBS.forEach((k) => { if (FROM_PRESET[k.id]) p[k.id] = clamp(FROM_PRESET[k.id](pr.params)); });
-  TOGGLES.forEach((t) => { if (TOGGLE_FROM[t.id]) sw[t.id] = Math.round(pr.params[TOGGLE_FROM[t.id]]); });
-  state.mode = pr.params.voiceMode === 0 ? 0 : pr.params.voiceMode - 1;
-  loaded = { cutoff: p.cutoff, res: p.res, master: p.master, aA: p.aA };
+  ev = ids.map((id) => pr.params[id]);
+  KNOBS.forEach((k) => { if (ENGINE[k.id]) p[k.id] = clamp(ENGINE[k.id][2](pr.params[ENGINE[k.id][0]])); });
+  TOGGLES.forEach((t) => { sw[t.id] = fromEngine(t, pr.params[t.eng]); });
+  const vm = pr.params.voiceMode;
+  state.mode = vm === 0 ? (pr.params.arp > 0.5 ? 6 : 0) : vm - 1;
+  sounding.clear();
+  send({ t: "r" });
+  send({ t: "all", v: ev });
   refresh();
-  showLcd("LOADING", pr.name);
-  await loadSamples(pr.n);
-  applyAudio();
-  if (state.preset === bank.presets.indexOf(pr)) showLcd("PATCH", pr.name);
+  showLcd("PATCH", pr.name);
 };
 const prev = button("hit", "Previous patch", 815, 29, 40, 40);
 const next = button("hit", "Next patch", 864, 29, 40, 40);
@@ -425,7 +429,7 @@ const setBend = (x) => {
   const px = ((x - r.left) / r.width) * W;
   state.bend = Math.max(-1, Math.min(1, (px - 834) / 83));
   bendThumb.style.left = `${((834 + state.bend * 83 - 24) / W) * 100}%`;
-  applyAudio();
+  sendBend();
   showLcd("PITCH BEND", `${(state.bend * 2).toFixed(1)} ST`);
 };
 bendThumb.addEventListener("pointerdown", (e) => { bendThumb.setPointerCapture(e.pointerId); bendDrag = true; audio(); });
@@ -438,7 +442,7 @@ const bendRelease = () => {
     const k = Math.min(1, (now - t0) / 140);
     state.bend = from * (1 - k);
     bendThumb.style.left = `${((834 + state.bend * 83 - 24) / W) * 100}%`;
-    applyAudio();
+    sendBend();
     if (k < 1) requestAnimationFrame(back);
   };
   requestAnimationFrame(back);
@@ -474,12 +478,11 @@ const addKey = (offset) => {
   const down = (e) => {
     e.preventDefault();
     try { b.releasePointerCapture(e.pointerId); } catch {}
-    held.delete(id);
     b.classList.add("is-down");
-    noteOn(id, baseMidi() + offset);
+    noteOn(id, baseMidi() + offset, Math.min(1, 0.45 + 0.65 * ((e.offsetY ?? 100) / Math.max(1, b.offsetHeight))));
     record(offset);
   };
-  const up = () => { if (!b.classList.contains("is-down")) return; b.classList.remove("is-down"); release(id); };
+  const up = () => { if (!b.classList.contains("is-down")) return; b.classList.remove("is-down"); noteOff(id); };
   b.addEventListener("pointerdown", down);
   b.addEventListener("pointerenter", (e) => { if (e.buttons === 1) down(e); });
   b.addEventListener("pointerleave", up);
@@ -501,19 +504,18 @@ window.addEventListener("keydown", (e) => {
   if (o === undefined || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   down.add(e.key);
   keyEls.get(o)?.classList.add("is-down");
-  held.delete(`k${o}`);
   noteOn(`k${o}`, baseMidi() + o);
   record(o);
 });
 window.addEventListener("keyup", (e) => {
   const o = COMPUTER[e.key.toLowerCase()];
   if (o === undefined || !down.delete(e.key)) return;
-  release(`k${o}`);
+  noteOff(`k${o}`);
   keyEls.get(o)?.classList.remove("is-down");
 });
 
 root.addEventListener("pointerdown", () => document.body.classList.add("touched"), { once: true });
 window.addEventListener("keydown", () => document.body.classList.add("touched"), { once: true });
 refresh();
-fetch("assets/samples/presets.json").then((r) => r.json()).then((b) => { bank = b; loadPreset(8); });
+fetch("assets/presets.json").then((r) => r.json()).then((b) => { bank = b; ids = b.ids; loadPreset(8); });
 window.dialogue = { state, p, sw };
