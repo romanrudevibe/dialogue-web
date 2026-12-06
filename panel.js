@@ -376,7 +376,17 @@ const stepPads = [38, 125, 211, 298, 385, 472, 558, 645, 732, 819, 905, 992, 107
   });
   return b;
 });
-clearPad.addEventListener("click", () => { state.steps.fill(false); state.tie.fill(false); state.cursor = 0; refresh(); showLcd("SEQ", "CLEARED"); });
+clearPad.addEventListener("click", () => {
+  clearTimeout(clock);
+  state.playing = false;
+  state.step = 0;
+  state.steps.fill(false);
+  state.tie.fill(false);
+  state.cursor = 0;
+  [...sounding.keys()].filter((id) => id.startsWith("seq") || id === "prev").forEach((id) => noteOff(id));
+  refresh();
+  showLcd("SEQ", "CLEARED");
+});
 const recPad = pad("Record into sequencer", 1192, 574, 62, 42);
 const tiePad = pad("Tie steps", 1270, 574, 62, 42);
 const holdPad = pad("Hold", 41, 431, 56, 56);
