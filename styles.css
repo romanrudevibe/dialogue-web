@@ -366,3 +366,13 @@ table.ref { table-layout: fixed; }
 table.ref tbody th { width: auto; overflow-wrap: anywhere; }
 table.ref th:nth-child(1) { width: 34%; }
 table.ref th:nth-child(3), table.ref td:last-child { width: 18%; }
+
+.dot--led { background: #141414; }
+.dot--led.is-on { background: var(--led); }
+.pad.is-tie { box-shadow: inset 0 0 0 .14cqw #050505, inset 0 0 0 .3cqw #6d8f6d; }
+
+/* Interface chrome is not text to select or images to drag. Reading text stays selectable. */
+img, svg { -webkit-user-drag: none; user-drag: none; }
+img, .bar, .ipad, .hint, .button, .sounds li, .foot img { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.panel, .panel * { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.ipad figcaption { -webkit-user-select: text; user-select: text; }

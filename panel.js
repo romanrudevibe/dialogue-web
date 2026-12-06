@@ -56,6 +56,11 @@ const KNOBS = [
   { id: "depth", label: "VOICE DEPTH", x: 1369, y: 315, r: 30, v: 0, fmt: null },
   { id: "lfoRate", label: "LFO RATE", x: 1013, y: 459, r: 30, v: 0.5, fmt: (v) => `${(0.05 * 400 ** v).toFixed(2)} HZ` },
   { id: "lfoInt", label: "LFO INT", x: 1106, y: 459, r: 30, v: 0, fmt: (v) => (v * 4).toFixed(2) },
+  { id: "shape1", label: "VCO 1 SHAPE", x: 389, y: 171, r: 30, v: 0.1, fmt: fmtPct },
+  { id: "shape2", label: "VCO 2 SHAPE", x: 389, y: 315, r: 30, v: 0.1, fmt: fmtPct },
+  { id: "crossMod", label: "CROSS MOD", x: 170, y: 459, r: 30, v: 0, fmt: fmtPct },
+  { id: "pitchEg", label: "PITCH EG", x: 243, y: 459, r: 30, v: 0.5, zero: 0.5, fmt: (v) => `${((v - 0.5) * 48).toFixed(1)} ST` },
+  { id: "hiPass", label: "DELAY HI PASS", x: 1382, y: 171, r: 30, v: 0, fmt: fmtPct },
 ];
 
 // Toggles: wave (saw, triangle, square) and octave (16', 8', 4', 2').
@@ -64,6 +69,15 @@ const TOGGLES = [
   { id: "oct1", label: "VCO 1 OCTAVE", x: 230, y: 143, w: 26, h: 56, n: 4, v: 1, names: ["16'", "8'", "4'", "2'"] },
   { id: "wave2", label: "VCO 2 WAVE", x: 157, y: 287, w: 26, h: 56, n: 3, v: 0, names: ["SAW", "TRIANGLE", "SQUARE"] },
   { id: "oct2", label: "VCO 2 OCTAVE", x: 230, y: 287, w: 26, h: 56, n: 4, v: 1, names: ["16'", "8'", "4'", "2'"] },
+  { id: "sync", label: "SYNC", x: 303, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"] },
+  { id: "ring", label: "RING", x: 376, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"] },
+  { id: "pole", label: "FILTER SLOPE", x: 618, y: 431, w: 26, h: 56, n: 2, v: 0, names: ["4-POLE", "2-POLE"] },
+  { id: "keyTrack", label: "KEY TRACK", x: 678, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"] },
+  { id: "velocity", label: "VELOCITY", x: 737, y: 431, w: 26, h: 56, n: 2, v: 1, names: ["ON", "OFF"] },
+  { id: "routing", label: "ROUTING", x: 1140, y: 287, w: 26, h: 56, n: 3, v: 1, names: ["POST FILTER", "PRE FILTER", "BYPASS"], led: [1184, [295, 315, 334]] },
+  { id: "lfoWave", label: "LFO WAVE", x: 814, y: 431, w: 26, h: 56, n: 3, v: 0, names: ["SAW", "TRIANGLE", "SQUARE"] },
+  { id: "egMod", label: "EG MOD", x: 897, y: 431, w: 26, h: 56, n: 3, v: 2, names: ["INT", "RATE", "OFF"] },
+  { id: "target", label: "LFO TARGET", x: 1174, y: 431, w: 26, h: 56, n: 3, v: 2, names: ["PITCH", "SHAPE", "CUTOFF"], led: [1219, [439, 458, 478]] },
 ];
 
 const p = Object.fromEntries(KNOBS.map((k) => [k.id, k.v]));
@@ -71,6 +85,12 @@ const sw = Object.fromEntries(TOGGLES.map((t) => [t.id, t.v]));
 const state = { mode: 0, octave: 2, playing: false, step: 0, preset: 8, bend: 0 };
 let bank = null;
 let loaded = null;
+state.notes = [0, 0, 7, 3, 0, 10, 5, 7, 0, 0, 7, 12, 0, 10, 5, 3];
+state.tie = Array(16).fill(false);
+state.hold = false;
+state.rec = false;
+state.tieMode = false;
+state.cursor = 0;
 state.steps = Array.from({ length: 16 }, (_, i) => [0, 3, 5, 8, 11, 13].includes(i));
 const SCALE = [0, 0, 7, 3, 0, 10, 5, 7, 0, 0, 7, 12, 0, 10, 5, 3];
 const bpm = () => bpmOf(p.tempo);
@@ -243,7 +263,9 @@ KNOBS.forEach((k) => {
 TOGGLES.forEach((t) => {
   const el = button("toggle", t.label, t.x, t.y, t.w, t.h);
   const thumb = make("span", "toggle__thumb", el);
+  const leds = (t.led ? t.led[1] : []).map((y) => place(make("span", "dot dot--led"), t.led[0] - 7, y - 7, 14, 14));
   const draw = () => {
+    leds.forEach((d, i) => d.classList.toggle("is-on", i === sw[t.id]));
     thumb.style.top = `${((2 + sw[t.id] * ((t.h - t.w) / (t.n - 1))) / t.h) * 100}%`;
     el.setAttribute("aria-label", `${t.label}: ${t.names[sw[t.id]]}`);
   };
@@ -282,21 +304,48 @@ const clearPad = pad("Clear sequencer", 1348, 574, 62, 42);
 const stepPads = [38, 125, 211, 298, 385, 472, 558, 645, 732, 819, 905, 992, 1079, 1166, 1252, 1339].map((x, i) => {
   const b = pad(`Step ${i + 1}`, x, 704, 73, 54);
   b.addEventListener("click", () => {
+    if (state.tieMode) { state.tie[i] = !state.tie[i]; refresh(); showLcd("TIE", `STEP ${i + 1} ${state.tie[i] ? "ON" : "OFF"}`); return; }
     state.steps[i] = !state.steps[i];
-    if (state.steps[i] && !state.playing) { noteOn("prev", baseMidi() + SCALE[i]); setTimeout(() => noteOff("prev"), 180); }
+    if (state.steps[i] && !state.playing) { noteOn("prev", baseMidi() + state.notes[i]); setTimeout(() => noteOff("prev"), 180); }
     refresh();
   });
   return b;
 });
-clearPad.addEventListener("click", () => { state.steps.fill(false); refresh(); });
+clearPad.addEventListener("click", () => { state.steps.fill(false); state.tie.fill(false); state.cursor = 0; refresh(); showLcd("SEQ", "CLEARED"); });
+const recPad = pad("Record into sequencer", 1192, 574, 62, 42);
+const tiePad = pad("Tie steps", 1270, 574, 62, 42);
+const holdPad = pad("Hold", 41, 431, 56, 56);
+recPad.addEventListener("click", () => { state.rec = !state.rec; state.cursor = 0; refresh(); showLcd("REC", state.rec ? "PLAY KEYS" : "OFF"); });
+tiePad.addEventListener("click", () => { state.tieMode = !state.tieMode; refresh(); showLcd("TIE", state.tieMode ? "TAP STEPS" : "OFF"); });
+const held = new Set();
+holdPad.addEventListener("click", () => {
+  state.hold = !state.hold;
+  if (!state.hold) { held.forEach((id) => noteOff(id)); held.clear(); }
+  refresh();
+  showLcd("HOLD", state.hold ? "ON" : "OFF");
+});
+const release = (id) => { if (state.hold) held.add(id); else noteOff(id); };
+const record = (offset) => {
+  if (!state.rec) return;
+  const i = state.playing ? (state.step + 15) % 16 : state.cursor;
+  state.notes[i] = offset;
+  state.steps[i] = true;
+  if (!state.playing) state.cursor = (i + 1) % 16;
+  refresh();
+  showLcd("REC", `STEP ${i + 1}`);
+};
 
 views.push(() => {
   voicePads.forEach((b, i) => { b.classList.toggle("is-on", i === state.mode); b.setAttribute("aria-pressed", String(i === state.mode)); });
   dots.forEach((d, i) => d.classList.toggle("is-on", i === state.octave));
   playPad.classList.toggle("is-on", state.playing);
+  recPad.classList.toggle("is-on", state.rec);
+  tiePad.classList.toggle("is-on", state.tieMode);
+  holdPad.classList.toggle("is-on", state.hold);
   playPad.setAttribute("aria-pressed", String(state.playing));
   stepPads.forEach((b, i) => {
     b.classList.toggle("is-on", state.steps[i]);
+    b.classList.toggle("is-tie", state.tie[i]);
     b.classList.toggle("is-head", state.playing && ((state.step + 15) % 16) === i);
     b.setAttribute("aria-pressed", String(state.steps[i]));
   });
@@ -306,10 +355,11 @@ views.push(() => {
 let clock;
 const tick = () => {
   const i = state.step;
+  const back = (i + 15) % 16;
+  if (state.steps[i] && !(state.steps[back] && state.tie[back])) noteOn(`seq${i}`, baseMidi() + state.notes[i]);
   if (state.steps[i]) {
-    const id = `seq${i}`;
-    noteOn(id, baseMidi() + SCALE[i]);
-    setTimeout(() => noteOff(id), (30 / bpm()) * 900);
+    const stretch = state.tie[i] && state.steps[(i + 1) % 16] ? 1.9 : 0.9;
+    setTimeout(() => noteOff(`seq${i}`), (30 / bpm()) * 1000 * stretch);
   }
   state.step = (i + 1) % 16;
   refresh();
@@ -340,8 +390,8 @@ const loadPreset = async (i) => {
   const count = bank.presets.length;
   state.preset = (i + count) % count;
   const pr = bank.presets[state.preset];
-  KNOBS.forEach((k) => { p[k.id] = clamp(FROM_PRESET[k.id](pr.params)); });
-  TOGGLES.forEach((t) => { sw[t.id] = Math.round(pr.params[TOGGLE_FROM[t.id]]); });
+  KNOBS.forEach((k) => { if (FROM_PRESET[k.id]) p[k.id] = clamp(FROM_PRESET[k.id](pr.params)); });
+  TOGGLES.forEach((t) => { if (TOGGLE_FROM[t.id]) sw[t.id] = Math.round(pr.params[TOGGLE_FROM[t.id]]); });
   state.mode = pr.params.voiceMode === 0 ? 0 : pr.params.voiceMode - 1;
   loaded = { cutoff: p.cutoff, res: p.res, master: p.master, aA: p.aA };
   refresh();
@@ -356,6 +406,10 @@ const init = button("hit", "First patch", 1139, 38, 58, 34);
 prev.addEventListener("click", () => loadPreset(state.preset - 1));
 next.addEventListener("click", () => loadPreset(state.preset + 1));
 init.addEventListener("click", () => loadPreset(8));
+const load = button("hit", "Reload patch", 1235, 38, 58, 34);
+const edit = button("hit", "Edit", 1331, 38, 58, 34);
+load.addEventListener("click", () => loadPreset(state.preset));
+edit.addEventListener("click", () => showLcd("EDIT", "TURN ANY KNOB"));
 
 // ---------- pitch bend ----------
 const track = make("span", "bend__track");
@@ -417,9 +471,18 @@ const addKey = (offset) => {
   b.style.width = `${((black ? 38 : KEY_W) / 1406) * 100}%`;
   if (black) b.style.height = "63%";
   const id = `m${offset}`;
-  const down = (e) => { e.preventDefault(); b.classList.add("is-down"); b.setPointerCapture?.(e.pointerId); noteOn(id, baseMidi() + offset); };
-  const up = () => { b.classList.remove("is-down"); noteOff(id); };
+  const down = (e) => {
+    e.preventDefault();
+    try { b.releasePointerCapture(e.pointerId); } catch {}
+    held.delete(id);
+    b.classList.add("is-down");
+    noteOn(id, baseMidi() + offset);
+    record(offset);
+  };
+  const up = () => { if (!b.classList.contains("is-down")) return; b.classList.remove("is-down"); release(id); };
   b.addEventListener("pointerdown", down);
+  b.addEventListener("pointerenter", (e) => { if (e.buttons === 1) down(e); });
+  b.addEventListener("pointerleave", up);
   b.addEventListener("pointerup", up);
   b.addEventListener("pointercancel", up);
   keyEls.set(offset, b);
@@ -438,12 +501,14 @@ window.addEventListener("keydown", (e) => {
   if (o === undefined || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   down.add(e.key);
   keyEls.get(o)?.classList.add("is-down");
+  held.delete(`k${o}`);
   noteOn(`k${o}`, baseMidi() + o);
+  record(o);
 });
 window.addEventListener("keyup", (e) => {
   const o = COMPUTER[e.key.toLowerCase()];
   if (o === undefined || !down.delete(e.key)) return;
-  noteOff(`k${o}`);
+  release(`k${o}`);
   keyEls.get(o)?.classList.remove("is-down");
 });
 
