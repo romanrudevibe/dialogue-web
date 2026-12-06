@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIALOGUE manual</title>
+<meta name="description" content="The DIALOGUE user manual: oscillators, filter, envelopes, voice modes, sequencer, presets, hosts and the full parameter reference.">
+<meta name="theme-color" content="#c6c7c4">
+<link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="bar">
+  <a class="bar__logo" href="index.html" aria-label="DIALOGUE, home">
+    <img src="assets/logo.svg" alt="" width="582" height="78">
+  </a>
+  <nav class="bar__nav" aria-label="Sections">
+    <a href="index.html#try">Try it</a>
+    <a href="index.html#sounds">Sounds</a>
+    <a href="index.html#buy">Buy</a>
+  </nav>
+</header>
+
+<main class="doc">
+  <aside class="doc__toc">
+    <h1>Manual</h1>
+    <p class="small">English edition, 6 December 2026. <a href="assets/DIALOGUE-User-Manual-EN.pdf">PDF, 25 pages</a></p>
+    <nav aria-label="Manual contents">
+      <ol>
+        <li><a href="#start">Start with a sound</a></li>
+        <li><a href="#panel">The panel</a></li>
+        <li><a href="#vco">Oscillators and mixer</a></li>
+        <li><a href="#mod">VCO 2 modulation</a></li>
+        <li><a href="#filter">Filter</a></li>
+        <li><a href="#env">Envelopes</a></li>
+        <li><a href="#lfo">LFO</a></li>
+        <li><a href="#delay">Delay</a></li>
+        <li><a href="#modes">Voice modes</a></li>
+        <li><a href="#seq">Sequencer and Motion</a></li>
+        <li><a href="#presets">Presets and banks</a></li>
+        <li><a href="#hosts">Standalone, AUv3, VST3</a></li>
+        <li><a href="#play">Playing</a></li>
+        <li><a href="#recipes">Three sounds from scratch</a></li>
+        <li><a href="#help">Troubleshooting</a></li>
+        <li><a href="#ref">Parameter reference</a></li>
+      </ol>
+    </nav>
+  </aside>
+
+  <article class="doc__body">
+
+    <section id="start">
+      <h2>Start with a sound</h2>
+      <p>DIALOGUE is a four-voice polyphonic digital synthesizer. Its controls share a single panel: two VCOs, a mixer, a low-pass filter, two envelopes, an LFO, Delay and a 16-step sequencer.</p>
+      <ol>
+        <li>Open DIALOGUE and set a comfortable listening level on your headphones or audio interface.</li>
+        <li>Click LOAD, select Factory and click a preset name. The sound loads immediately and the browser stays open.</li>
+        <li>Play a MIDI keyboard or the MacBook keyboard. Close LOAD to play the on-screen keys.</li>
+        <li>Click INIT to start designing a new sound from the initial settings.</li>
+      </ol>
+      <p>Factory sounds are protected. Save your edited version to User through EDIT.</p>
+    </section>
+
+    <section id="panel">
+      <h2>The panel</h2>
+      <h3>Knobs and switches</h3>
+      <p>Drag a round knob upward to increase its value and downward to decrease it. Double-click or double-tap sets the value to zero, clamped to the parameter’s minimum. This is not a reset to its INIT value.</p>
+      <p>Each tap on a switch advances to the next position and wraps around after the last. Illuminated pads show a selected mode or active state.</p>
+      <h3>Display</h3>
+      <p>The display normally shows the preset name. Editing a control temporarily shows its name and value. VOICE DEPTH uses descriptive readouts such as a chord name, detune amount or arpeggiator direction. Click the display to open PATCH SETTINGS.</p>
+      <h3>The three commands</h3>
+      <dl class="terms">
+        <div><dt>INIT</dt><dd>Restores initial parameters and clears the working sequence and Motion. It does not delete saved library presets.</dd></div>
+        <div><dt>LOAD</dt><dd>Opens sound selection.</dd></div>
+        <div><dt>EDIT</dt><dd>Opens saving and user-library management.</dd></div>
+      </dl>
+      <p>The arrows beside the display move through the active bank in name order, wrapping at either end. Turning knobs changes the working sound, not its saved library entry.</p>
+    </section>
+
+    <section id="vco">
+      <h2>Oscillators and mixer</h2>
+      <p><b>WAVE</b> selects Saw, Triangle or Square. Saw is rich and bright, Triangle is softer, Square has a hollow character and supports pulse-width modulation.</p>
+      <p><b>OCTAVE</b> selects 16′, 8′, 4′ or 2′. Adjacent positions differ by one octave and 8′ follows the played note. Each VCO’s <b>PITCH</b> spans −12 to +12 semitones. A small difference such as +0.07 semitones produces slow beating.</p>
+      <p><b>SHAPE</b> blends Saw and Triangle toward a sine wave. On Square it changes pulse width from a symmetrical pulse toward a narrow one.</p>
+      <p><b>MIXER</b> VCO 1 and VCO 2 set the oscillator balance and <b>NOISE</b> adds noise. These levels come before the filter and amplitude envelope, so changing them also changes the signal entering saturation.</p>
+      <p class="small">To compare waveforms, turn VCO 2 and NOISE down and disable modulation. Add the second oscillator gradually.</p>
+    </section>
+
+    <section id="mod">
+      <h2>VCO 2 modulation</h2>
+      <dl class="terms">
+        <div><dt>CROSS MOD</dt><dd>VCO 1 modulates VCO 2 frequency before the mixer levels are applied. Higher depth adds complex sidebands and a metallic character. Start with VCO 2 louder in the mixer and raise it slowly.</dd></div>
+        <div><dt>PITCH EG</dt><dd>The EG envelope modulates VCO 2 pitch, from −48 to +48 semitones. A short EG Decay gives a percussive pitch transient, a slower Attack gives a rise.</dd></div>
+        <div><dt>SYNC</dt><dd>Restarts VCO 2 phase when VCO 1 wraps. VCO 2 PITCH then strongly affects harmonic character. Try VCO 2 PITCH near +7 and a little PITCH EG.</dd></div>
+        <div><dt>RING</dt><dd>Replaces the VCO 2 mixer branch with the product of VCO 1 and VCO 2. Sum and difference frequencies give bell-like or metallic tones, especially with simple waveforms and unusual intervals.</dd></div>
+      </dl>
+      <p class="small">Change one interaction at a time and save useful variations to User.</p>
+    </section>
+
+    <section id="filter">
+      <h2>Filter</h2>
+      <dl class="terms">
+        <div><dt>CUTOFF</dt><dd>Base low-pass cutoff from 20 Hz to 20 kHz. EG, LFO, Key Track and velocity can move the actual cutoff away from this value.</dd></div>
+        <div><dt>RESONANCE</dt><dd>Emphasizes frequencies near the cutoff. Increase it gradually, because it changes level balance as well as character.</dd></div>
+        <div><dt>EG INT</dt><dd>Scales the EG envelope’s effect on cutoff from −8 to +8 octaves. Positive depth opens the filter at the envelope peak, negative closes it. Zero disconnects this modulation.</dd></div>
+        <div><dt>2-POLE / 4-POLE</dt><dd>A gentler or steeper roll-off.</dd></div>
+        <div><dt>KEY TRACK</dt><dd>0 disables tracking, 1 follows pitch octave for octave.</dd></div>
+        <div><dt>VELOCITY</dt><dd>Makes cutoff respond to MIDI playing strength.</dd></div>
+      </dl>
+      <p class="small">If a sound is too dark, raise CUTOFF and temporarily set EG INT and LFO INT to zero. Restore modulation one source at a time.</p>
+    </section>
+
+    <section id="env">
+      <h2>Envelopes</h2>
+      <p>The upper ADSR (AMP EG) controls loudness. The lower ADSR (EG) controls modulation.</p>
+      <dl class="terms">
+        <div><dt>ATTACK</dt><dd>Rise from the current level toward the maximum after a note starts.</dd></div>
+        <div><dt>DECAY</dt><dd>Fall from the maximum to the SUSTAIN level.</dd></div>
+        <div><dt>SUSTAIN</dt><dd>Level while a note is held. It is not a duration.</dd></div>
+        <div><dt>RELEASE</dt><dd>Fade after the note is released.</dd></div>
+      </dl>
+      <p>Short attacks suit basses and plucks, longer Attack and Release suit pads. With Sustain at zero a note decays even if you keep its key held. EG is independent and feeds filter EG INT, VCO 2 PITCH EG and the LFO EG MOD function, so it can affect several destinations at once.</p>
+      <p>Attack spans 0.001–8 seconds, Decay and Release 0.005–8 seconds, Sustain 0–1. Double-clicking ATTACK sets its minimum of 0.001 seconds, not an instantaneous attack.</p>
+    </section>
+
+    <section id="lfo">
+      <h2>LFO</h2>
+      <p><b>WAVE</b> selects saw, triangle or square. <b>RATE</b> sets the base speed from 0.05 to 20 Hz and is not tempo-synced. <b>INT</b> sets modulation depth; zero disables its audible effect.</p>
+      <dl class="terms">
+        <div><dt>TARGET Cutoff</dt><dd>Periodic filter opening and closing.</dd></div>
+        <div><dt>TARGET Shape</dt><dd>Waveform variation; pulse-width modulation on Square.</dd></div>
+        <div><dt>TARGET Pitch</dt><dd>Pitch variation of both VCOs; vibrato at small depths.</dd></div>
+        <div><dt>EG MOD Off</dt><dd>The LFO runs independently of EG.</dd></div>
+        <div><dt>EG MOD Rate</dt><dd>EG changes LFO speed, with RATE setting its base value.</dd></div>
+        <div><dt>EG MOD Int</dt><dd>EG changes LFO depth, scaled by the INT knob.</dd></div>
+      </dl>
+      <p class="small">Gentle vibrato: Triangle, TARGET PITCH, RATE near 5 Hz, very little INT. Moving pulse: Square oscillators, SHAPE near the middle, TARGET SHAPE, RATE around 0.2–0.5 Hz, moderate INT.</p>
+    </section>
+
+    <section id="delay">
+      <h2>Delay</h2>
+      <p>This audio effect is independent of the DELAY voice mode. <b>TIME</b> runs from 0.01 to 1.5 seconds. <b>FEEDBACK</b> returns some delayed signal to the delay input. <b>MIX</b> blends dry sound and repeats; its maximum is 0.7. <b>HI PASS</b> removes low frequencies from the delay input and keeps bass or chord repeats from crowding the low end.</p>
+      <dl class="terms">
+        <div><dt>ROUTING Bypass</dt><dd>Disables delay and resets its history.</dd></div>
+        <div><dt>ROUTING Pre filter</dt><dd>The dry signal bypasses HI PASS while the delay input is filtered.</dd></div>
+        <div><dt>ROUTING Post filter</dt><dd>HI PASS also affects the dry component.</dd></div>
+      </dl>
+      <p class="small">TIME is set in seconds, not synchronized divisions. At 120 BPM a quarter note is 0.5 s, an eighth is 0.25 s and a dotted eighth is 0.375 s.</p>
+    </section>
+
+    <section id="modes">
+      <h2>Voice modes</h2>
+      <p>VOICE DEPTH follows the selected mode and its meaning appears on the display. Each voice contains two VCOs. Four voices and eight oscillators do not mean eight independent notes.</p>
+      <dl class="terms">
+        <div><dt>Poly</dt><dd>Up to four notes at once. A fifth note steals the oldest voice. Depth changes octave inversions of held notes.</dd></div>
+        <div><dt>Duo</dt><dd>Two notes at once, two voices each. Depth adds symmetrical detuning up to ±25 cents.</dd></div>
+        <div><dt>Unison</dt><dd>All four voices play one note. It is monophonic and the newest note has priority. Depth spreads the voices up to ±25 cents; at zero there is no detuning.</dd></div>
+        <div><dt>Mono</dt><dd>A main note reinforced by subvoices. Depth introduces two layers one octave down, then a layer two octaves down. Zero means no sublayers.</dd></div>
+        <div><dt>Chord</dt><dd>One key triggers a four-voice chord. Depth chooses one of 14 voicings: Power Fifth, Sus2, Minor, Major, Sus4, Minor 7, Dominant 7, 7 Sus4, Major 7, Augmented, Diminished, Half-Dim 7, Minor-Major 7, Major 7 (b5). It does not recognize chords you play.</dd></div>
+        <div><dt>Delay</dt><dd>Four voices of one note enter successively. Depth sets the interval between entries relative to TEMPO.</dd></div>
+        <div><dt>Arp</dt><dd>Held notes are arpeggiated in sixteenth notes. TEMPO sets speed, Gate in PATCH SETTINGS sets note length, Depth selects Up, Down, Up/Down or Random. HOLD keeps the note set after keys are released.</dd></div>
+        <div><dt>Sidechain</dt><dd>Older voices are attenuated relative to the newest note. Depth 0 leaves them alone, at 1 their target level is zero. This is internal voice-level behavior, not an external-input compressor.</dd></div>
+      </dl>
+    </section>
+
+    <section id="seq">
+      <h2>Sequencer and Motion</h2>
+      <p>PLAY starts or stops the 16-step loop. Each step holds up to four notes. TEMPO sets speed, and host BPM is used when available. Starting PLAY restarts the cycle at step 1.</p>
+      <h3>Step recording</h3>
+      <ol>
+        <li>Stop PLAY and tap REC.</li>
+        <li>Select a step from 1 to 16.</li>
+        <li>Play a note or chord, then release all its keys. The notes are stored and the cursor advances.</li>
+        <li>Continue entering steps, then turn REC off.</li>
+      </ol>
+      <p>With PLAY and REC both on, new notes are added to the current step, up to four per step. <b>TIE</b> toggles the selected step’s tie. <b>Rest</b> in PATCH SETTINGS clears the current step. <b>CLEAR</b> removes all sequencer notes and all Motion from the working sound. Save to User before clearing.</p>
+      <h3>Motion</h3>
+      <p>Motion stores control values across the 16 steps. A red outline marks a control with a recorded track. Enable PLAY and REC and move a control during the loop, then turn REC off to listen back. In PATCH SETTINGS, Motion playback enables tracks and Motion smooth interpolates continuous values between steps, including step 16 back to step 1.</p>
+      <p>To erase one track, hold REC for about half a second, touch or move the control, then tap REC again.</p>
+      <p>Other PATCH SETTINGS commands: <b>Gate</b> sets note duration for sequence and ARP. <b>Panic</b> stops sound and resets performance state. <b>Restart Audio</b> restarts the Standalone audio system.</p>
+    </section>
+
+    <section id="presets">
+      <h2>Presets and banks</h2>
+      <p>Click LOAD and select All presets, Factory, User or another bank. A click on a preset name loads it immediately and the browser stays open, so you can play while auditioning. Loading replaces the working sound, sequence and Motion. Refresh rereads the library after external updates.</p>
+      <p>Click EDIT, enter a name, choose a category and select User, then Save current sound. It stores parameters, all 16 steps and Motion. Factory can be loaded but not overwritten, renamed, moved or deleted. You can create, rename and delete your own banks.</p>
+      <p>Import accepts native presets and compatible legacy .minil files. Export saves a preset or a .dialoguebank file. A bank imported under an existing name gets a numeric suffix, so the protected Factory bank is never overwritten. Libraries in Standalone, plug-ins and other devices do not synchronize automatically.</p>
+      <p class="small">Export a bank before extensive editing. Use distinct names such as Bass Soft, Bass Bright, Bass Short.</p>
+    </section>
+
+    <section id="hosts">
+      <h2>Standalone, AUv3 and VST3</h2>
+      <p><b>Standalone</b> runs on Mac or iPad with on-screen keys and its own audio output. <b>iPad AUv3</b> runs inside a compatible host and hides its keyboard to leave room for controls; notes come from the host keyboard, a MIDI track or the sequencer. <b>Mac AUv3</b> is embedded in the app. <b>Mac VST3</b> is installed separately for compatible DAWs.</p>
+      <p>Host BPM is used when supplied. This does not mean the internal sequencer phase follows the DAW transport. Save the host project and export important user banks separately.</p>
+    </section>
+
+    <section id="play">
+      <h2>Playing</h2>
+      <dl class="terms">
+        <div><dt>Mac white keys</dt><dd>A S D F G H J K L ; ’</dd></div>
+        <div><dt>Mac black keys</dt><dd>W E T Y U O P</dd></div>
+        <div><dt>Octave</dt><dd>Z down, X up</dd></div>
+        <div><dt>On-screen keys</dt><dd>Press and hold. Slide across neighboring keys for a glissando. Several fingers work on iPad.</dd></div>
+        <div><dt>HOLD</dt><dd>Latches notes after release. Pressing the same note again can unlatch it. Use Panic for a stuck sound.</dd></div>
+        <div><dt>Pitch bend</dt><dd>The horizontal lever bends ±2 semitones and returns to center. External MIDI pitch bend and sustain pedal are accepted. MIDI velocity affects level and, with filter VELOCITY on, brightness.</dd></div>
+      </dl>
+      <p class="small">Keys follow physical positions, independent of input language. Enable computer-keyboard playing in the Synthesizer menu. In plug-ins, keyboard routing is controlled by the host.</p>
+    </section>
+
+    <section id="recipes">
+      <h2>Three sounds from scratch</h2>
+      <h3>Envelope-shaped bass</h3>
+      <p>Start with INIT. Choose MONO and Depth 0. Keep VCO 1 on Saw and add a quieter Triangle VCO 2 an octave below. Set CUTOFF around 300–600 Hz. Add positive EG INT, a short EG Attack, Decay near 0.2 s and EG Sustain 0. Use a short AMP Attack, high Sustain and Release near 0.1 s.</p>
+      <h3>Plucked chord</h3>
+      <p>Select POLY, two Saw oscillators at 8′ and a VCO 2 pitch offset of +0.05 to +0.15 semitones. Short AMP Attack, Decay near 0.3 s, Sustain 0, Release near 0.15 s. Lower the cutoff and add a short positive filter EG, then a little Delay Mix. Play a three-note chord.</p>
+      <h3>Soft pad</h3>
+      <p>In POLY, mix two slightly detuned saws. Start with CUTOFF near 2 kHz and moderate resonance. AMP Attack 0.7–1.2 s, Sustain near 0.8, Release 1–2 s. Add a slow Triangle LFO to CUTOFF at low depth. Keep chords within four notes.</p>
+      <p class="small">Four-voice Unison is monophonic. For a dense polyphonic chord, start with POLY and two detuned VCOs.</p>
+    </section>
+
+    <section id="help">
+      <h2>Troubleshooting</h2>
+      <table>
+        <thead><tr><th scope="col">Symptom</th><th scope="col">Check</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">No sound</th><td>MASTER, oscillator and noise levels, CUTOFF, AMP Sustain and audio output. In a host, check MIDI routing, instance and track.</td></tr>
+          <tr><th scope="row">Only one pitch in Unison</th><td>Expected: four voices stack on one note. Choose POLY for independent chord notes.</td></tr>
+          <tr><th scope="row">Sound changes on its own</th><td>PLAY, REC, Motion playback and red Motion outlines.</td></tr>
+          <tr><th scope="row">Sound continues after release</th><td>HOLD, MIDI sustain, AMP Release and Delay tail. Use Panic if necessary.</td></tr>
+          <tr><th scope="row">New bank missing in LOAD</th><td>Click Refresh and check the bank and library of this app instance.</td></tr>
+          <tr><th scope="row">Cannot save to Factory</th><td>Choose User and save a personal copy. Factory is protected.</td></tr>
+          <tr><th scope="row">Mac letters do not play</th><td>Enable computer-keyboard playing in Synthesizer and leave EDIT text fields. In a plug-in, check host routing.</td></tr>
+          <tr><th scope="row">Matching settings sound different</th><td>Compare MIDI velocity, Key Track, filter Velocity, LFO, Motion and the actual loaded preset.</td></tr>
+          <tr><th scope="row">No keyboard in iPad AUv3</th><td>The internal keyboard is hidden on purpose. Use host keys or MIDI.</td></tr>
+        </tbody>
+      </table>
+      <p class="small">For Standalone audio problems, open PATCH SETTINGS and use Restart Audio, then check listening level and the audio device.</p>
+    </section>
+
+    <section id="ref">
+      <h2>Parameter reference</h2>
+      <p class="small">Ranges and INIT values. Choice values use zero-based integer indices. voiceMode 0 is the compatible Legacy Poly/Arp mode; the panel buttons select modes 1–8.</p>
+
+      <h3>Oscillators and filter</h3>
+      <table class="ref">
+        <thead><tr><th scope="col">Parameter</th><th scope="col">Range or choices</th><th scope="col">INIT</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">wave1</th><td>Saw / Triangle / Square</td><td>0</td></tr>
+          <tr><th scope="row">octave1</th><td>16′ / 8′ / 4′ / 2′</td><td>1</td></tr>
+          <tr><th scope="row">shape1</th><td>0 … 1</td><td>0</td></tr>
+          <tr><th scope="row">level1</th><td>0 … 1</td><td>0.7</td></tr>
+          <tr><th scope="row">wave2</th><td>Saw / Triangle / Square</td><td>0</td></tr>
+          <tr><th scope="row">octave2</th><td>16′ / 8′ / 4′ / 2′</td><td>1</td></tr>
+          <tr><th scope="row">shape2</th><td>0 … 1</td><td>0</td></tr>
+          <tr><th scope="row">tune2</th><td>−12 … 12</td><td>0.07</td></tr>
+          <tr><th scope="row">level2</th><td>0 … 1</td><td>0.5</td></tr>
+          <tr><th scope="row">noise</th><td>0 … 1</td><td>0</td></tr>
+          <tr><th scope="row">cutoff</th><td>20 … 20000</td><td>4000</td></tr>
+          <tr><th scope="row">resonance</th><td>0 … 1</td><td>0.15</td></tr>
+          <tr><th scope="row">poles</th><td>2-pole / 4-pole</td><td>1</td></tr>
+          <tr><th scope="row">keyTrack</th><td>0 … 1</td><td>0.5</td></tr>
+          <tr><th scope="row">egAmount</th><td>−8 … 8</td><td>2</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Envelopes, LFO and delay</h3>
+      <table class="ref">
+        <thead><tr><th scope="col">Parameter</th><th scope="col">Range or choices</th><th scope="col">INIT</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">attack</th><td>0.001 … 8</td><td>0.01</td></tr>
+          <tr><th scope="row">decay</th><td>0.005 … 8</td><td>0.3</td></tr>
+          <tr><th scope="row">sustain</th><td>0 … 1</td><td>0.7</td></tr>
+          <tr><th scope="row">release</th><td>0.005 … 8</td><td>0.25</td></tr>
+          <tr><th scope="row">egAttack</th><td>0.001 … 8</td><td>0.01</td></tr>
+          <tr><th scope="row">egDecay</th><td>0.005 … 8</td><td>0.4</td></tr>
+          <tr><th scope="row">egSustain</th><td>0 … 1</td><td>0</td></tr>
+          <tr><th scope="row">egRelease</th><td>0.005 … 8</td><td>0.2</td></tr>
+          <tr><th scope="row">lfoRate</th><td>0.05 … 20</td><td>1</td></tr>
+          <tr><th scope="row">lfoDepth</th><td>0 … 4</td><td>0</td></tr>
+          <tr><th scope="row">delayTime</th><td>0.01 … 1.5</td><td>0.25</td></tr>
+          <tr><th scope="row">delayFeedback</th><td>0 … 0.9</td><td>0.2</td></tr>
+          <tr><th scope="row">delayMix</th><td>0 … 0.7</td><td>0</td></tr>
+          <tr><th scope="row">delayHighPass</th><td>0 … 20000</td><td>0</td></tr>
+          <tr><th scope="row">delayRouting</th><td>Bypass / Pre filter / Post filter</td><td>1</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Performance, modulation and utility</h3>
+      <table class="ref">
+        <thead><tr><th scope="col">Parameter</th><th scope="col">Range or choices</th><th scope="col">INIT</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">arp</th><td>Poly / Arp</td><td>0</td></tr>
+          <tr><th scope="row">arpPattern</th><td>Up / Down / Up-Down / Random</td><td>0</td></tr>
+          <tr><th scope="row">bpm</th><td>20 … 300</td><td>120</td></tr>
+          <tr><th scope="row">gate</th><td>0.1 … 0.95</td><td>0.55</td></tr>
+          <tr><th scope="row">gain</th><td>0 … 1</td><td>0.65</td></tr>
+          <tr><th scope="row">lfoWave</th><td>Saw / Triangle / Square</td><td>1</td></tr>
+          <tr><th scope="row">keyboardOctave</th><td>−2 / −1 / 0 / +1 / +2</td><td>2</td></tr>
+          <tr><th scope="row">tune1</th><td>−12 … 12</td><td>0</td></tr>
+          <tr><th scope="row">crossMod</th><td>0 … 1</td><td>0</td></tr>
+          <tr><th scope="row">pitchEg</th><td>−48 … 48</td><td>0</td></tr>
+          <tr><th scope="row">sync</th><td>Off / On</td><td>0</td></tr>
+          <tr><th scope="row">ring</th><td>Off / On</td><td>0</td></tr>
+          <tr><th scope="row">filterVelocity</th><td>0% / 50% / 100%</td><td>0</td></tr>
+          <tr><th scope="row">lfoEgMod</th><td>Off / Rate / Int</td><td>0</td></tr>
+          <tr><th scope="row">lfoTarget</th><td>Cutoff / Shape / Pitch</td><td>0</td></tr>
+          <tr><th scope="row">voiceMode</th><td>Legacy Poly/Arp / Poly / Duo / Unison / Mono / Chord / Delay / Arp / Sidechain</td><td>0</td></tr>
+          <tr><th scope="row">voiceDepth</th><td>0 … 1</td><td>0</td></tr>
+          <tr><th scope="row">motionEnabled</th><td>Off / On</td><td>1</td></tr>
+          <tr><th scope="row">motionSmooth</th><td>Off / On</td><td>1</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+  </article>
+</main>
+
+<footer class="foot">
+  <img src="assets/logo.svg" alt="DIALOGUE" width="582" height="78">
+  <p class="small"><a href="index.html">Back to the synthesizer</a></p>
+  <p class="small"><a href="assets/DIALOGUE-User-Manual-EN.pdf">Manual as PDF</a></p>
+</footer>
+
+</body>
+</html>
