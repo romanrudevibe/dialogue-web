@@ -1,5 +1,5 @@
 // Interactive, reduced DIALOGUE panel. Coordinates are measured on the 1448 x 1086 panel render.
-// The sound is the real DIALOGUE engine (C++), compiled to WebAssembly and run in an AudioWorklet.
+// Silent: the panel moves and lights up like the app, but makes no sound.
 
 const W = 1448;
 const H = 1086;
@@ -138,54 +138,13 @@ const showLcd = (title, value) => {
   lcdTimer = setTimeout(idleLcd, 1600);
 };
 
-// ---------- live engine ----------
-let ac, node;
+// ---------- patch values: factory presets in the engine's own units ----------
 let ids = [];
 let ev = [];
-const queue = [];
-let failed = false;
-const send = (m) => { if (node) node.port.postMessage(m); else if (!failed) queue.push(m); };
-const fail = (e) => {
-  console.error(e);
-  failed = true;
-  queue.length = 0;
-  ac?.close();
-  ac = undefined;
-  showLcd("AUDIO", "UNAVAILABLE");
-};
-const audio = () => {
-  if (ac) return ac;
-  failed = false;
-  ac = new AudioContext({ latencyHint: "interactive" });
-  const context = ac;
-  (async () => {
-    await context.audioWorklet.addModule("assets/engine/worklet.js?v=13");
-    const res = await fetch("assets/engine/dialogue.wasm?v=13");
-    if (!res.ok) throw new Error(`engine ${res.status}`);
-    const module = await WebAssembly.compile(await res.arrayBuffer());
-    const n = new AudioWorkletNode(context, "dialogue", { outputChannelCount: [2], processorOptions: { module, rate: context.sampleRate } });
-    n.onprocessorerror = fail;
-    const gain = new GainNode(context, { gain: 3 });
-    const limiter = new DynamicsCompressorNode(context, { threshold: -10, knee: 6, ratio: 12, attack: 0.002, release: 0.1 });
-    n.connect(gain).connect(limiter).connect(context.destination);
-    n.port.onmessage = ({ data }) => {
-      if (data.t !== "ready") return;
-      node = n;
-      n.port.postMessage({ t: "all", v: ev });
-      queue.splice(0).forEach((m) => n.port.postMessage(m));
-    };
-  })().catch(fail);
-  return ac;
-};
-// iOS only lets a context start from a completed tap, so resume on every click and key press.
-const wake = () => { if (ac && ac.state !== "running") ac.resume(); };
-window.addEventListener("pointerup", wake);
-window.addEventListener("keydown", wake);
 const setEngine = (id, value) => {
   const i = ids.indexOf(id);
   if (i < 0 || !Number.isFinite(value)) return;
   ev[i] = value;
-  send({ t: "p", i, v: value });
 };
 const lerpLog = (v, [lo, hi]) => lo * (hi / lo) ** v;
 const baseMidi = () => 48 + (state.octave - 2) * 12;
@@ -241,22 +200,10 @@ KNOBS.forEach((k) => {
   if (k.id === "hiPass") k.fmt = (v) => (to(v) < 1 ? "OFF" : fmtHz(to(v)));
 });
 
-const sounding = new Map();
-const noteOn = (id, midi, velocity = 0.85) => {
-  audio().resume();
-  if (sounding.has(id)) send({ t: "n", k: sounding.get(id), v: 0, d: 0 });
-  sounding.set(id, midi);
-  send({ t: "n", k: midi, v: velocity, d: 1 });
-};
-const noteOff = (id) => {
-  if (!sounding.has(id)) return;
-  send({ t: "n", k: sounding.get(id), v: 0, d: 0 });
-  sounding.delete(id);
-};
-const sendBend = () => {
-  const value = 8192 + Math.round(state.bend * 8191);
-  send({ t: "m", s: 0xe0, a: value & 127, b: value >> 7 });
-};
+// Notes only mark keys and steps as active; nothing is played.
+const sounding = new Set();
+const noteOn = (id) => { sounding.add(id); };
+const noteOff = (id) => { sounding.delete(id); };
 
 // ---------- knobs ----------
 const clamp = (v) => Math.min(1, Math.max(0, v));
@@ -294,7 +241,6 @@ KNOBS.forEach((k) => {
     startY = e.clientY;
     startV = p[k.id];
     el.classList.add("is-drag");
-    audio();
   });
   el.addEventListener("pointermove", (e) => {
     if (startY === undefined) return;
@@ -394,7 +340,6 @@ recPad.addEventListener("click", () => { state.rec = !state.rec; state.cursor = 
 tiePad.addEventListener("click", () => { state.tieMode = !state.tieMode; refresh(); showLcd("TIE", state.tieMode ? "TAP STEPS" : "OFF"); });
 holdPad.addEventListener("click", () => {
   state.hold = !state.hold;
-  send({ t: "m", s: 0xb0, a: 64, b: state.hold ? 127 : 0 });
   refresh();
   showLcd("HOLD", state.hold ? "ON" : "OFF");
 });
@@ -441,7 +386,6 @@ const tick = () => {
 const startClock = () => { clearTimeout(clock); state.step = 0; state.playing = true; tick(); };
 const stopClock = () => { clearTimeout(clock); state.playing = false; refresh(); };
 playPad.addEventListener("click", () => {
-  audio().resume();
   if (state.playing) stopClock(); else startClock();
 });
 
@@ -459,8 +403,6 @@ const loadPreset = (i) => {
   state.hold = false;
   state.bend = 0;
   bendThumb.style.left = `${((834 - 24) / W) * 100}%`;
-  send({ t: "all", v: ev });
-  send({ t: "r" });
   refresh();
   showLcd("PATCH", pr.name);
 };
@@ -492,24 +434,22 @@ const setBend = (x) => {
   const px = ((x - r.left) / r.width) * W;
   state.bend = Math.max(-1, Math.min(1, (px - 834) / 83));
   bendThumb.style.left = `${((834 + state.bend * 83 - 24) / W) * 100}%`;
-  sendBend();
   bendThumb.setAttribute("aria-valuenow", String(Math.round(state.bend * 100)));
   showLcd("PITCH BEND", `${(state.bend * 2).toFixed(1)} ST`);
 };
 let bendFrame = 0;
-bendThumb.addEventListener("pointerdown", (e) => { cancelAnimationFrame(bendFrame); bendThumb.setPointerCapture(e.pointerId); bendDrag = true; audio(); });
+bendThumb.addEventListener("pointerdown", (e) => { cancelAnimationFrame(bendFrame); bendThumb.setPointerCapture(e.pointerId); bendDrag = true; });
 bendThumb.addEventListener("pointermove", (e) => { if (bendDrag) setBend(e.clientX); });
 const bendRelease = () => {
   if (!bendDrag) return;
   bendDrag = false;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { state.bend = 0; bendThumb.style.left = `${((834 - 24) / W) * 100}%`; sendBend(); return; }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { state.bend = 0; bendThumb.style.left = `${((834 - 24) / W) * 100}%`; return; }
   const from = state.bend;
   const t0 = performance.now();
   const back = (now) => {
     const k = Math.min(1, (now - t0) / 140);
     state.bend = from * (1 - k);
     bendThumb.style.left = `${((834 + state.bend * 83 - 24) / W) * 100}%`;
-    sendBend();
     if (k < 1) bendFrame = requestAnimationFrame(back);
   };
   bendFrame = requestAnimationFrame(back);
@@ -522,7 +462,6 @@ bendThumb.addEventListener("keydown", (e) => {
   e.preventDefault();
   state.bend = Math.max(-1, Math.min(1, to));
   bendThumb.style.left = `${((834 + state.bend * 83 - 24) / W) * 100}%`;
-  sendBend();
   bendThumb.setAttribute("aria-valuenow", String(Math.round(state.bend * 100)));
   showLcd("PITCH BEND", `${(state.bend * 2).toFixed(1)} ST`);
 });
@@ -598,15 +537,13 @@ const releaseAll = () => { [...pressed.keys()].forEach(releaseKey); [...sounding
 window.addEventListener("blur", releaseAll);
 document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
 
-// The sound list on the page loads a factory sound into the panel and plays a note.
+// The sound list on the page loads a factory sound into the panel.
 const soundButtons = [...document.querySelectorAll(".sound")];
 views.push(() => soundButtons.forEach((b, i) => b.setAttribute("aria-current", String(i === state.preset))));
 soundButtons.forEach((b) => b.addEventListener("click", () => {
   if (!bank) return;
   loadPreset(Number(b.dataset.sound));
   root.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-  noteOn("demo", baseMidi() + 4, 0.8);
-  setTimeout(() => noteOff("demo"), 900);
 }));
 
 root.addEventListener("pointerdown", () => document.body.classList.add("touched"), { once: true });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DIALOGUE — a synthesizer for Mac and iPad</title>
-<meta name="description" content="DIALOGUE is a four-voice polyphonic synthesizer for Mac and iPad. Eight voice modes, a 16-step sequencer, Audio Unit and VST3. Play it in your browser.">
+<meta name="description" content="DIALOGUE is a four-voice polyphonic synthesizer for Mac and iPad. Eight voice modes, a 16-step sequencer, Audio Unit and VST3. Try the panel in your browser.">
 <meta name="theme-color" content="#c9cac7">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DIALOGUE">
 <meta property="og:title" content="DIALOGUE, a synthesizer for Mac and iPad">
-<meta property="og:description" content="Four-voice polyphonic synthesizer with eight voice modes and a 16-step sequencer. Play it in your browser.">
+<meta property="og:description" content="Four-voice polyphonic synthesizer with eight voice modes and a 16-step sequencer. Try the panel in your browser.">
 <meta property="og:url" content="https://dimzfresh-dialogue-web-60bd.twc1.net/">
 <meta property="og:image" content="https://dimzfresh-dialogue-web-60bd.twc1.net/assets/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -21,10 +21,10 @@
 <meta property="og:image:alt" content="The DIALOGUE synthesizer panel on an iPad, with the headline Eight voice modes. One Depth knob.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="DIALOGUE, a synthesizer for Mac and iPad">
-<meta name="twitter:description" content="Four-voice polyphonic synthesizer with eight voice modes and a 16-step sequencer. Play it in your browser.">
+<meta name="twitter:description" content="Four-voice polyphonic synthesizer with eight voice modes and a 16-step sequencer. Try the panel in your browser.">
 <meta name="twitter:image" content="https://dimzfresh-dialogue-web-60bd.twc1.net/assets/og.jpg">
 <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 <a class="skip" href="#depth">Skip the synth panel</a>
@@ -53,7 +53,7 @@
     </div>
 
     <figure class="ipad">
-      <p class="hint" aria-hidden="true">It plays. Touch anything, swipe sideways.</p>
+      <p class="hint" aria-hidden="true">Touch anything. Swipe sideways.</p>
       <div class="ipad__body">
         <div class="ipad__screen">
           <div class="panel" data-panel>
@@ -71,8 +71,8 @@
         </div>
       </div>
       <figcaption>
-        <span>Drag a knob up or down, double-click to restore it. Tap switches and pads. Play the keys, or A to ’ on your keyboard, Z and X for octave. The arrows beside the display load the 26 factory sounds.</span>
-        <span>The sound is the real DIALOGUE engine, compiled to WebAssembly and running in your browser. Sound starts on your first touch, so lower the volume first. REC records the keys you play into the sequencer loop, TIE joins steps, HOLD acts as a sustain pedal. This sequencer holds one note per step; the app holds four. On a phone, swipe the panel sideways.</span>
+        <span>Drag a knob up or down, double-click to restore it. Tap switches and pads. Press the keys, or A to ’ on your keyboard, Z and X for octave. The arrows beside the display load the 26 factory sounds.</span>
+        <span>This panel is silent. It shows how the controls move and which settings each factory sound uses. REC records the keys you press into the sequencer loop, TIE joins steps, HOLD latches. This sequencer holds one note per step; the app holds four. On a phone, swipe the panel sideways.</span>
       </figcaption>
     </figure>
   </section>
@@ -102,7 +102,7 @@
   <section class="block" id="sounds" aria-labelledby="sounds-h">
     <div class="block__text">
       <h2 id="sounds-h">26 factory sounds</h2>
-      <p>Eight come from the author and eighteen are basic timbres. A bank is a single .dialoguebank file. Choose one to load it into the panel above and hear it.</p>
+      <p>Eight come from the author and eighteen are basic timbres. A bank is a single .dialoguebank file. Choose one to load its settings into the panel above.</p>
     </div>
     <ul class="sounds" aria-label="Factory sounds"><li><button class="sound" type="button" data-sound="0">Alien</button></li><li><button class="sound" type="button" data-sound="1">Analog Bass</button></li><li><button class="sound" type="button" data-sound="2">Blue Organ</button></li><li><button class="sound" type="button" data-sound="3">Heavy Chord</button></li><li><button class="sound" type="button" data-sound="4">King Arthur Chords</button></li><li><button class="sound" type="button" data-sound="5">Kwaken</button></li><li><button class="sound" type="button" data-sound="6">Monotrone</button></li><li><button class="sound" type="button" data-sound="7">The Chase</button></li><li><button class="sound" type="button" data-sound="8">Classic Saw Bass</button></li><li><button class="sound" type="button" data-sound="9">Round Sub Bass</button></li><li><button class="sound" type="button" data-sound="10">Hollow Pulse Bass</button></li><li><button class="sound" type="button" data-sound="11">Resonant Acid Bass</button></li><li><button class="sound" type="button" data-sound="12">Octave Bass</button></li><li><button class="sound" type="button" data-sound="13">Detuned Saw Lead</button></li><li><button class="sound" type="button" data-sound="14">Pulse Lead</button></li><li><button class="sound" type="button" data-sound="15">Soft Triangle Lead</button></li><li><button class="sound" type="button" data-sound="16">Hard Sync Lead</button></li><li><button class="sound" type="button" data-sound="17">Fifth Lead</button></li><li><button class="sound" type="button" data-sound="18">Warm Saw Pad</button></li><li><button class="sound" type="button" data-sound="19">Brass Stab</button></li><li><button class="sound" type="button" data-sound="20">Soft Brass</button></li><li><button class="sound" type="button" data-sound="21">Filtered Pluck</button></li><li><button class="sound" type="button" data-sound="22">Short Synth Keys</button></li><li><button class="sound" type="button" data-sound="23">Hollow Organ</button></li><li><button class="sound" type="button" data-sound="24">Noise Sweep</button></li><li><button class="sound" type="button" data-sound="25">Resonant S&amp;H-style Steps</button></li></ul>
   </section>
@@ -134,6 +134,6 @@
   <p class="small">An independent project. Not affiliated with any hardware maker.</p>
 </footer>
 
-<script src="panel.js?v=17" defer></script>
+<script src="panel.js?v=18" defer></script>
 </body>
 </html>

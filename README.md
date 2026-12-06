@@ -18,13 +18,11 @@ python3 -m http.server 8765   # then open http://localhost:8765
 
 ## Notes
 
-- The panel is interactive (`panel.js`): knobs, switches, pads, keys, sequencer and pitch bend. Nothing animates on its own.
-- Sound is the real DIALOGUE engine: `tools/wasm/engine_api.cpp` wraps `Native/Core/Engine.hpp` and `tools/wasm/build.sh <path to DIALOGUE repo>` compiles it with Emscripten to `assets/engine/dialogue.wasm` (about 70 KB, committed). `assets/engine/worklet.js` runs it in an AudioWorklet. `assets/presets.json` holds the 26 factory presets (parameters only), taken from `Factory.dialoguebank`.
-- Panel values map to engine parameters in `ENGINE` and `TOGGLES` in `panel.js`. Voice modes, arp, delay, Hold (sustain pedal CC 64) and pitch bend are handled by the engine. The 16-step sequencer and REC/TIE live in `panel.js` (the engine has no sequencer).
-- Rebuild after the engine changes. Emscripten from Homebrew needs a config file pointing `LLVM_ROOT` and `BINARYEN_ROOT` at its `libexec`, passed with `EM_CONFIG`.
+- The panel is interactive (`panel.js`): knobs, switches, pads, keys, the 16-step sequencer with REC and TIE, and pitch bend. Nothing animates on its own.
+- The panel is silent on purpose. `assets/presets.json` holds the 26 factory presets (parameters only, from `Factory.dialoguebank`); knobs, switches and the display take their values from it. Knob tapers follow the app (`PanelDial.swift`). The real engine was once compiled to WebAssembly for this page (commit `8c9f997`); it was removed again to keep the page silent.
 - The LCD uses a monospace font on purpose: it reproduces the product's own display.
 - Knob tapers use the app's own law, `value = low + (high - low) * position^(1/skew)` (see `PanelDial.swift`). Double-click restores the loaded preset value.
-- Cache busting: bump `?v=` in `index.html` (styles, panel) and `manual.html` (styles), and in `panel.js` (worklet, wasm), whenever those files change.
+- Cache busting: bump `?v=` in `index.html` (styles, panel) and `manual.html` (styles) whenever those files change.
 - `manual.html` is a separate page built from `assets/DIALOGUE-User-Manual-EN.pdf`. Regenerate it by hand when the manual changes.
 - Background `assets/metal.jpg` was generated in Weave (brushed aluminium, no product shown).
 
