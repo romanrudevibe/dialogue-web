@@ -66,16 +66,11 @@ const TOGGLES = [
   { id: "oct2", label: "VCO 2 OCTAVE", x: 230, y: 287, w: 26, h: 56, n: 4, v: 1, names: ["16'", "8'", "4'", "2'"] },
 ];
 
-const PRESETS = [
-  { name: "Init", p: {}, t: {} },
-  { name: "Bass", p: { cutoff: 0.45, res: 0.3, egInt: 0.7, aA: 0.1, aD: 0.5, aS: 0.7, aR: 0.4, fD: 0.45, fS: 0, mix2: 0.5, depth: 0 }, t: { oct1: 1, oct2: 0, wave2: 1 } },
-  { name: "Pad", p: { cutoff: 0.62, res: 0.2, egInt: 0.55, aA: 0.75, aD: 0.6, aS: 0.8, aR: 0.8, mix2: 0.7, pitch2: 0.502, dMix: 0.4, dTime: 0.7, dFb: 0.4 }, t: {} },
-  { name: "Pluck", p: { cutoff: 0.45, res: 0.25, egInt: 0.75, aA: 0.05, aD: 0.45, aS: 0, aR: 0.4, fD: 0.4, fS: 0, mix2: 0.5, pitch2: 0.503, dMix: 0.25 }, t: {} },
-];
-
 const p = Object.fromEntries(KNOBS.map((k) => [k.id, k.v]));
 const sw = Object.fromEntries(TOGGLES.map((t) => [t.id, t.v]));
-const state = { mode: 0, octave: 2, playing: false, step: 0, preset: 0, audio: false, bend: 0, attract: true };
+const state = { mode: 0, octave: 2, playing: false, step: 0, preset: 8, bend: 0 };
+let bank = null;
+let loaded = null;
 state.steps = Array.from({ length: 16 }, (_, i) => [0, 3, 5, 8, 11, 13].includes(i));
 const SCALE = [0, 0, 7, 3, 0, 10, 5, 7, 0, 0, 7, 12, 0, 10, 5, 3];
 const bpm = () => bpmOf(p.tempo);
@@ -110,7 +105,7 @@ place(lcd, 590, 25, 215, 48);
 const lcdTitle = make("span", "lcd__t", lcd);
 const lcdValue = make("span", "lcd__v", lcd);
 let lcdTimer;
-const idleLcd = () => { lcdTitle.textContent = ""; lcdValue.textContent = PRESETS[state.preset].name; lcd.classList.add("is-idle"); };
+const idleLcd = () => { lcdTitle.textContent = ""; lcdValue.textContent = bank ? bank.presets[state.preset].name : ""; lcd.classList.add("is-idle"); };
 const showLcd = (title, value) => {
   lcd.classList.remove("is-idle");
   lcdTitle.textContent = title;
@@ -119,131 +114,75 @@ const showLcd = (title, value) => {
   lcdTimer = setTimeout(idleLcd, 1600);
 };
 
-// ---------- audio ----------
-let ac, voiceBus, delayNode, fbGain, wetGain, lfo, lfoGain, bendSrc, noiseBuf;
+// ---------- sound: recordings of the real DIALOGUE engine (tools/render-samples.py) ----------
+let ac, filter, master, bendSrc, buffers = [];
+let loadToken = 0;
 const audio = () => {
   if (ac) return ac;
   ac = new AudioContext();
-  const master = ac.createGain();
-  const comp = ac.createDynamicsCompressor();
-  voiceBus = ac.createGain();
-  delayNode = ac.createDelay(1);
-  fbGain = ac.createGain();
-  wetGain = ac.createGain();
-  voiceBus.connect(master);
-  master.connect(comp);
-  master.connect(delayNode);
-  delayNode.connect(fbGain).connect(delayNode);
-  delayNode.connect(wetGain).connect(comp);
-  comp.connect(ac.destination);
-  audio.master = master;
-  lfo = ac.createOscillator();
-  lfoGain = ac.createGain();
-  lfo.connect(lfoGain);
-  lfo.start();
+  filter = ac.createBiquadFilter();
+  filter.type = "lowpass";
+  master = ac.createGain();
+  filter.connect(master).connect(ac.destination);
   bendSrc = ac.createConstantSource();
   bendSrc.start();
-  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-  noiseBuf.getChannelData(0).forEach((_, i, d) => { d[i] = Math.random() * 2 - 1; });
-  applyAudio();
   return ac;
 };
 const applyAudio = () => {
-  if (!ac) return;
+  if (!ac || !loaded) return;
   const t = ac.currentTime;
-  audio.master.gain.setTargetAtTime(p.master * 0.5, t, 0.02);
-  delayNode.delayTime.setTargetAtTime(0.01 * 150 ** p.dTime, t, 0.05);
-  fbGain.gain.setTargetAtTime(p.dFb * 0.9, t, 0.02);
-  wetGain.gain.setTargetAtTime(p.dMix * 0.7, t, 0.02);
-  lfo.frequency.setTargetAtTime(0.05 * 400 ** p.lfoRate, t, 0.02);
-  lfoGain.gain.setTargetAtTime(p.lfoInt * 2400, t, 0.02);
+  // The recording is already filtered by the preset, so the knob only darkens it below its stored position.
+  filter.frequency.setTargetAtTime(cutoffHz(clamp(p.cutoff + (1 - loaded.cutoff))), t, 0.02);
+  filter.Q.value = 0.707 + Math.max(0, p.res - loaded.res) * 14;
+  master.gain.setTargetAtTime((p.master / Math.max(0.05, loaded.master)) * 0.9, t, 0.02);
   bendSrc.offset.setTargetAtTime(state.bend * 200, t, 0.01);
 };
-
-const WAVES = ["sawtooth", "triangle", "square"];
-const OCT = [0.5, 1, 2, 4];
+const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
 const envTime = (v, lo, hi) => lo * (hi / lo) ** v;
 const ATK = (v) => envTime(v, ...T_ATTACK);
 const SLOW = (v) => envTime(v, ...T_SLOW);
 const baseMidi = () => 48 + (state.octave - 2) * 12;
-const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
 
 const voices = new Map();
+const monophonic = () => state.mode === 2 || state.mode === 3;
 const noteOn = (id, midi) => {
   const a = audio();
   a.resume();
-  state.audio = true;
+  if (!buffers.length) return;
   if (voices.has(id)) noteOff(id, true);
-  if (state.mode === 3) [...voices.keys()].forEach((k) => noteOff(k, true));
-  const t = a.currentTime;
-  const f = a.createBiquadFilter();
-  f.type = "lowpass";
-  f.frequency.value = cutoffHz(p.cutoff);
-  f.Q.value = 0.5 + p.res ** 2 * 16;
-  const amp = a.createGain();
-  amp.gain.setValueAtTime(0, t);
-  amp.gain.linearRampToValueAtTime(1, t + ATK(p.aA));
-  amp.gain.setTargetAtTime(p.aS, t + ATK(p.aA), SLOW(p.aD) / 3);
-  const peak = (p.egInt - 0.5) * 16 * 1200;
-  f.detune.setValueAtTime(0, t);
-  f.detune.linearRampToValueAtTime(peak, t + ATK(p.fA));
-  f.detune.setTargetAtTime(peak * p.fS, t + ATK(p.fA), SLOW(p.fD) / 3);
-  f.connect(amp).connect(voiceBus);
-  lfoGain.connect(f.detune);
-
-  const oscs = [];
-  const intervals = state.mode === 4 ? [0, 4, 7] : [0];
-  const spread = state.mode === 1 ? [-1, 1] : state.mode === 2 ? [-1, 0, 1] : [0];
-  const cents = p.depth * 25;
-  const norm = Math.sqrt(intervals.length * spread.length);
-  const osc = (type, hz, detune, level) => {
-    const o = a.createOscillator();
-    const g = a.createGain();
-    o.type = type;
-    o.frequency.value = hz;
-    o.detune.value = detune;
-    bendSrc.connect(o.detune);
-    g.gain.value = level / norm;
-    o.connect(g).connect(f);
-    o.start(t);
-    oscs.push(o);
-  };
-  [1, 2].forEach((n) => {
-    const level = p[`mix${n}`];
-    if (level < 0.01) return;
-    const hz = midiHz(midi) * OCT[sw[`oct${n}`]] * 2 ** (((p[`pitch${n}`] - 0.5) * 24) / 12);
-    intervals.forEach((iv) => spread.forEach((s) => osc(WAVES[sw[`wave${n}`]], hz * 2 ** (iv / 12), s * cents, level * 0.5)));
-  });
-  if (state.mode === 3) osc("square", midiHz(midi) / 2, 0, p.depth * 0.5);
-  let noise;
-  if (p.noise > 0.01) {
-    noise = a.createBufferSource();
-    const g = a.createGain();
-    noise.buffer = noiseBuf;
-    noise.loop = true;
-    g.gain.value = p.noise * 0.3;
-    noise.connect(g).connect(f);
-    noise.start(t);
-  }
-  voices.set(id, { amp, f, oscs, noise });
+  if (monophonic()) [...voices.keys()].forEach((k) => noteOff(k, true));
+  const notes = bank.notes;
+  const index = notes.reduce((best, n, i) => (Math.abs(n - midi) < Math.abs(notes[best] - midi) ? i : best), 0);
+  const src = a.createBufferSource();
+  src.buffer = buffers[index];
+  src.playbackRate.value = 2 ** ((midi - notes[index]) / 12);
+  bendSrc.connect(src.detune);
+  const g = a.createGain();
+  const extra = Math.max(0, ATK(p.aA) - ATK(loaded.aA));
+  if (extra > 0.002) { g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(1, a.currentTime + extra); }
+  src.connect(g).connect(filter);
+  src.start();
+  src.onended = () => { try { bendSrc.disconnect(src.detune); } catch {} voices.delete(id); };
+  voices.set(id, { src, g });
 };
 const noteOff = (id, quick = false) => {
   const v = voices.get(id);
   if (!v) return;
   voices.delete(id);
-  const a = ac;
-  const t = a.currentTime;
+  const t = ac.currentTime;
   const rel = quick ? 0.02 : SLOW(p.aR);
-  v.amp.gain.cancelScheduledValues(t);
-  v.amp.gain.setValueAtTime(v.amp.gain.value, t);
-  v.amp.gain.setTargetAtTime(0, t, rel / 4);
-  const end = t + rel + 0.1;
-  v.oscs.forEach((o) => { o.stop(end); });
-  v.noise?.stop(end);
-  setTimeout(() => {
-    lfoGain.disconnect(v.f.detune);
-    v.oscs.forEach((o) => bendSrc.disconnect(o.detune));
-  }, (rel + 0.2) * 1000);
+  v.g.gain.cancelScheduledValues(t);
+  v.g.gain.setValueAtTime(v.g.gain.value, t);
+  v.g.gain.setTargetAtTime(0, t, rel / 4);
+  v.src.stop(t + rel + 0.15);
+};
+
+const loadSamples = async (n) => {
+  const token = ++loadToken;
+  const a = audio();
+  const files = bank.notes.map((note) => fetch(`assets/samples/${String(n).padStart(2, "0")}_${note}.m4a`).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b)));
+  const decoded = await Promise.all(files);
+  if (token === loadToken) buffers = decoded;
 };
 
 // ---------- knobs ----------
@@ -255,7 +194,6 @@ const setParam = (k, v, announce = true) => {
   k.el.setAttribute("aria-valuenow", Math.round(p[k.id] * 100));
   applyAudio();
   if (!announce) return;
-  state.attract = false;
   if (k.id === "depth") {
     const [t, val] = depthReadout(state.mode, p.depth, bpm());
     showLcd(t, val);
@@ -311,7 +249,6 @@ TOGGLES.forEach((t) => {
   };
   el.addEventListener("click", () => {
     sw[t.id] = (sw[t.id] + 1) % t.n;
-    state.attract = false;
     draw();
     showLcd(t.label, t.names[sw[t.id]]);
   });
@@ -325,7 +262,6 @@ const voicePads = [38, 123, 208, 293, 378, 463, 548, 633].map((x, i) => {
   b.setAttribute("aria-pressed", "false");
   b.addEventListener("click", () => {
     state.mode = i;
-    state.attract = false;
     refresh();
     const [t, v] = depthReadout(i, p.depth, bpm());
     showLcd(t, v);
@@ -339,27 +275,26 @@ const dots = [980, 1000, 1020, 1040, 1060].map((x) => {
 });
 const octDown = pad("Octave down", 969, 584, 47, 34);
 const octUp = pad("Octave up", 1026, 584, 47, 34);
-octDown.addEventListener("click", () => { state.octave = Math.max(0, state.octave - 1); state.attract = false; refresh(); showLcd("OCTAVE", `${state.octave - 2 >= 0 ? "+" : ""}${state.octave - 2}`); });
-octUp.addEventListener("click", () => { state.octave = Math.min(4, state.octave + 1); state.attract = false; refresh(); showLcd("OCTAVE", `${state.octave - 2 >= 0 ? "+" : ""}${state.octave - 2}`); });
+octDown.addEventListener("click", () => { state.octave = Math.max(0, state.octave - 1); refresh(); showLcd("OCTAVE", `${state.octave - 2 >= 0 ? "+" : ""}${state.octave - 2}`); });
+octUp.addEventListener("click", () => { state.octave = Math.min(4, state.octave + 1); refresh(); showLcd("OCTAVE", `${state.octave - 2 >= 0 ? "+" : ""}${state.octave - 2}`); });
 const playPad = pad("Play sequencer", 1114, 574, 62, 42);
 const clearPad = pad("Clear sequencer", 1348, 574, 62, 42);
 const stepPads = [38, 125, 211, 298, 385, 472, 558, 645, 732, 819, 905, 992, 1079, 1166, 1252, 1339].map((x, i) => {
   const b = pad(`Step ${i + 1}`, x, 704, 73, 54);
   b.addEventListener("click", () => {
     state.steps[i] = !state.steps[i];
-    state.attract = false;
     if (state.steps[i] && !state.playing) { noteOn("prev", baseMidi() + SCALE[i]); setTimeout(() => noteOff("prev"), 180); }
     refresh();
   });
   return b;
 });
-clearPad.addEventListener("click", () => { state.steps.fill(false); state.attract = false; refresh(); });
+clearPad.addEventListener("click", () => { state.steps.fill(false); refresh(); });
 
 views.push(() => {
   voicePads.forEach((b, i) => { b.classList.toggle("is-on", i === state.mode); b.setAttribute("aria-pressed", String(i === state.mode)); });
   dots.forEach((d, i) => d.classList.toggle("is-on", i === state.octave));
-  playPad.classList.toggle("is-on", state.playing && !state.attract);
-  playPad.setAttribute("aria-pressed", String(state.playing && !state.attract));
+  playPad.classList.toggle("is-on", state.playing);
+  playPad.setAttribute("aria-pressed", String(state.playing));
   stepPads.forEach((b, i) => {
     b.classList.toggle("is-on", state.steps[i]);
     b.classList.toggle("is-head", state.playing && ((state.step + 15) % 16) === i);
@@ -369,10 +304,9 @@ views.push(() => {
 
 // ---------- sequencer clock ----------
 let clock;
-let attractClock = false;
 const tick = () => {
   const i = state.step;
-  if (state.steps[i] && state.audio && !state.attract) {
+  if (state.steps[i]) {
     const id = `seq${i}`;
     noteOn(id, baseMidi() + SCALE[i]);
     setTimeout(() => noteOff(id), (30 / bpm()) * 900);
@@ -384,32 +318,44 @@ const tick = () => {
 const startClock = () => { clearTimeout(clock); state.step = 0; state.playing = true; tick(); };
 const stopClock = () => { clearTimeout(clock); state.playing = false; refresh(); };
 playPad.addEventListener("click", () => {
-  const wasAttract = state.attract;
-  state.attract = false;
-  attractClock = false;
   audio().resume();
-  state.audio = true;
-  if (state.playing && !wasAttract) stopClock(); else startClock();
+  if (state.playing) stopClock(); else startClock();
 });
 
-// ---------- presets ----------
-const loadPreset = (i) => {
-  state.preset = (i + PRESETS.length) % PRESETS.length;
-  const base = PRESETS[0];
-  const pr = PRESETS[state.preset];
-  KNOBS.forEach((k) => { p[k.id] = pr.p[k.id] ?? base.p[k.id] ?? k.v; });
-  TOGGLES.forEach((t) => { sw[t.id] = pr.t[t.id] ?? t.v; });
-  state.attract = false;
-  applyAudio();
+// ---------- factory presets: values come straight from Factory.dialoguebank ----------
+const ln = (x, lo, hi) => clamp(Math.log(x / lo) / Math.log(hi / lo));
+const FROM_PRESET = {
+  master: (r) => r.gain, tempo: (r) => (r.bpm - 20) / 280,
+  pitch1: (r) => (r.tune1 + 12) / 24, pitch2: (r) => (r.tune2 + 12) / 24,
+  mix1: (r) => r.level1, mix2: (r) => r.level2, noise: (r) => r.noise,
+  cutoff: (r) => ln(r.cutoff, 20, 20000), res: (r) => r.resonance, egInt: (r) => (r.egAmount + 8) / 16,
+  aA: (r) => ln(r.attack, ...T_ATTACK), aD: (r) => ln(r.decay, ...T_SLOW), aS: (r) => r.sustain, aR: (r) => ln(r.release, ...T_SLOW),
+  fA: (r) => ln(r.egAttack, ...T_ATTACK), fD: (r) => ln(r.egDecay, ...T_SLOW), fS: (r) => r.egSustain, fR: (r) => ln(r.egRelease, ...T_SLOW),
+  dTime: (r) => ln(r.delayTime, 0.01, 1.5), dFb: (r) => r.delayFeedback / 0.9, dMix: (r) => r.delayMix / 0.7,
+  depth: (r) => r.voiceDepth, lfoRate: (r) => ln(r.lfoRate, 0.05, 20), lfoInt: (r) => r.lfoDepth / 4,
+};
+const TOGGLE_FROM = { wave1: "wave1", oct1: "octave1", wave2: "wave2", oct2: "octave2" };
+
+const loadPreset = async (i) => {
+  const count = bank.presets.length;
+  state.preset = (i + count) % count;
+  const pr = bank.presets[state.preset];
+  KNOBS.forEach((k) => { p[k.id] = clamp(FROM_PRESET[k.id](pr.params)); });
+  TOGGLES.forEach((t) => { sw[t.id] = Math.round(pr.params[TOGGLE_FROM[t.id]]); });
+  state.mode = pr.params.voiceMode === 0 ? 0 : pr.params.voiceMode - 1;
+  loaded = { cutoff: p.cutoff, res: p.res, master: p.master, aA: p.aA };
   refresh();
-  showLcd("PATCH", pr.name);
+  showLcd("LOADING", pr.name);
+  await loadSamples(pr.n);
+  applyAudio();
+  if (state.preset === bank.presets.indexOf(pr)) showLcd("PATCH", pr.name);
 };
 const prev = button("hit", "Previous patch", 815, 29, 40, 40);
 const next = button("hit", "Next patch", 864, 29, 40, 40);
-const init = button("hit", "Init patch", 1139, 38, 58, 34);
+const init = button("hit", "First patch", 1139, 38, 58, 34);
 prev.addEventListener("click", () => loadPreset(state.preset - 1));
 next.addEventListener("click", () => loadPreset(state.preset + 1));
-init.addEventListener("click", () => loadPreset(0));
+init.addEventListener("click", () => loadPreset(8));
 
 // ---------- pitch bend ----------
 const track = make("span", "bend__track");
@@ -428,7 +374,7 @@ const setBend = (x) => {
   applyAudio();
   showLcd("PITCH BEND", `${(state.bend * 2).toFixed(1)} ST`);
 };
-bendThumb.addEventListener("pointerdown", (e) => { bendThumb.setPointerCapture(e.pointerId); bendDrag = true; state.attract = false; audio(); });
+bendThumb.addEventListener("pointerdown", (e) => { bendThumb.setPointerCapture(e.pointerId); bendDrag = true; audio(); });
 bendThumb.addEventListener("pointermove", (e) => { if (bendDrag) setBend(e.clientX); });
 const bendRelease = () => {
   bendDrag = false;
@@ -471,8 +417,8 @@ const addKey = (offset) => {
   b.style.width = `${((black ? 38 : KEY_W) / 1406) * 100}%`;
   if (black) b.style.height = "63%";
   const id = `m${offset}`;
-  const down = (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); state.attract = false; noteOn(id, baseMidi() + offset); keyEls.get(offset).classList.add("is-down"); };
-  const up = () => { noteOff(id); keyEls.get(offset).classList.remove("is-down"); };
+  const down = (e) => { e.preventDefault(); b.classList.add("is-down"); b.setPointerCapture?.(e.pointerId); noteOn(id, baseMidi() + offset); };
+  const up = () => { b.classList.remove("is-down"); noteOff(id); };
   b.addEventListener("pointerdown", down);
   b.addEventListener("pointerup", up);
   b.addEventListener("pointercancel", up);
@@ -483,7 +429,7 @@ for (let o = 0; o <= 36; o += 1) if (IS_BLACK[o % 12] && Math.floor(o / 12) * 7 
 
 window.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  if (e.key === "z" || e.key === "x") { state.octave = Math.min(4, Math.max(0, state.octave + (e.key === "x" ? 1 : -1))); state.attract = false; refresh(); }
+  if (e.key === "z" || e.key === "x") { state.octave = Math.min(4, Math.max(0, state.octave + (e.key === "x" ? 1 : -1))); refresh(); }
 });
 const COMPUTER = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ";": 16, "'": 17 };
 const down = new Set();
@@ -491,9 +437,8 @@ window.addEventListener("keydown", (e) => {
   const o = COMPUTER[e.key.toLowerCase()];
   if (o === undefined || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   down.add(e.key);
-  state.attract = false;
-  noteOn(`k${o}`, baseMidi() + o);
   keyEls.get(o)?.classList.add("is-down");
+  noteOn(`k${o}`, baseMidi() + o);
 });
 window.addEventListener("keyup", (e) => {
   const o = COMPUTER[e.key.toLowerCase()];
@@ -502,29 +447,8 @@ window.addEventListener("keyup", (e) => {
   keyEls.get(o)?.classList.remove("is-down");
 });
 
-// ---------- attract mode: the panel plays itself, silently, until touched ----------
-const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-let visible = false;
-let t0 = performance.now();
-new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0.3 }).observe(root);
-const attract = () => {
-  if (state.attract && visible && !reduce.matches) {
-    const t = (performance.now() - t0) / 1000;
-    setParam(KNOBS.find((k) => k.id === "cutoff"), 0.55 + 0.3 * Math.sin(t * 0.9), false);
-    setParam(KNOBS.find((k) => k.id === "aD"), 0.5 + 0.3 * Math.sin(t * 0.5 + 1), false);
-    setParam(KNOBS.find((k) => k.id === "dMix"), 0.2 + 0.2 * Math.sin(t * 0.6), false);
-    if (!state.playing) { attractClock = true; state.playing = true; tick(); }
-    state.mode = Math.floor(t / 3) % 8;
-    state.octave = 2;
-    refresh();
-  } else if (attractClock && !state.attract) {
-    attractClock = false;
-    stopClock();
-  }
-  requestAnimationFrame(attract);
-};
-
+root.addEventListener("pointerdown", () => document.body.classList.add("touched"), { once: true });
+window.addEventListener("keydown", () => document.body.classList.add("touched"), { once: true });
 refresh();
-idleLcd();
-requestAnimationFrame(attract);
+fetch("assets/samples/presets.json").then((r) => r.json()).then((b) => { bank = b; loadPreset(8); });
 window.dialogue = { state, p, sw };
