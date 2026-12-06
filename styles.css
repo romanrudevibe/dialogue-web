@@ -65,7 +65,7 @@ a { color: inherit; text-underline-offset: .2em; }
   font-size: 14px;
   text-decoration: none;
 }
-.bar__nav a:hover { text-decoration: underline; }
+@media (hover: hover) { .bar__nav a:hover { text-decoration: underline; } }
 
 /* stage: the instrument is the hero */
 .stage { max-width: 1240px; margin: 0 auto; padding: clamp(16px, 3vw, 40px) var(--pad) 0; }
@@ -168,7 +168,7 @@ h1 {
   background: radial-gradient(circle at 50% 30%, #2d2d2d, #101010 72%);
   box-shadow: 0 .3cqw .6cqw rgb(0 0 0 / .4), inset 0 0 0 .1cqw #3b3b3b;
   cursor: ns-resize;
-  touch-action: none;
+  touch-action: pan-x;
   outline-offset: 2px;
 }
 .knob__dial { position: absolute; inset: 0; border-radius: 50%; }
@@ -212,7 +212,7 @@ h1 {
   transition: transform .1s ease-out;
 }
 .pad:active { transform: scale(.97); }
-.pad:hover { background-color: #262626; }
+@media (hover: hover) { .pad:hover { background-color: #262626; } }
 .pad.is-on {
   background:
     radial-gradient(ellipse 62% 72% at 50% 4%, #ff2a24 0%, #b30d0d 42%, rgb(27 27 27 / 0) 78%),
@@ -220,7 +220,7 @@ h1 {
 }
 .pad.is-head { box-shadow: inset 0 0 0 .14cqw #050505, inset 0 0 0 .3cqw #8b8b8b; }
 .hit { background: transparent; border-radius: 3px; }
-.hit:hover { background: rgb(0 0 0 / .08); }
+@media (hover: hover) { .hit:hover { background: rgb(0 0 0 / .08); } }
 .pad:focus-visible, .hit:focus-visible, .toggle:focus-visible, .bend:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 .dot { border-radius: 50%; background: #141414; }
 .dot.is-on { background: var(--led); }
@@ -235,7 +235,7 @@ h1 {
   touch-action: none;
 }
 
-.key { display: block; top: 0; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: none; }
+.key { display: block; top: 0; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
 .key { transition: background-color .06s linear; }
 .key.is-down { background: linear-gradient(rgb(0 0 0 / .1), rgb(0 0 0 / .28)); box-shadow: inset 0 .6cqw 1cqw rgb(0 0 0 / .35); }
 .key--black { z-index: 2; }
@@ -300,7 +300,7 @@ p { margin: 0 0 14px; max-width: 34em; }
   text-decoration: none;
   transition: transform .1s ease-out;
 }
-.button:hover { background: #2a2a2a; }
+@media (hover: hover) { .button:hover { background: #2a2a2a; } }
 .button:active { transform: scale(.98); }
 
 /* play intro */
@@ -317,11 +317,11 @@ p { margin: 0 0 14px; max-width: 34em; }
   margin: 0 auto;
   padding: clamp(24px, 5vw, 64px) var(--pad) 0;
 }
-.doc__toc { align-self: start; position: sticky; top: 16px; }
+.doc__toc { align-self: start; position: sticky; top: 16px; max-height: calc(100svh - 32px); overflow: auto; }
 .doc__toc h1 { font-size: clamp(36px, 5vw, 56px); margin-bottom: 12px; }
 .doc__toc ol { margin: 20px 0 0; padding: 0; list-style: none; }
 .doc__toc li a { display: block; padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; text-decoration: none; }
-.doc__toc li a:hover { text-decoration: underline; }
+@media (hover: hover) { .doc__toc li a:hover { text-decoration: underline; } }
 .doc__body section { padding-top: clamp(32px, 5vw, 56px); scroll-margin-top: 8px; }
 .doc__body section:first-child { padding-top: 0; }
 .doc__body h3 { margin: 28px 0 8px; font-size: 17px; font-weight: 700; }
@@ -355,12 +355,12 @@ table:last-child, .doc__body section:last-child table:last-child { border-bottom
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  * { transition: none !important; }
+  * { transition-duration: .01ms !important; }
 }
 
 .price { color: var(--muted); font-size: 15px; }
-.button:disabled { opacity: .55; cursor: not-allowed; }
-.button:disabled:hover { background: var(--ink); }
+.button:disabled { opacity: .55; cursor: default; }
+@media (hover: hover) { .button:disabled:hover { background: var(--ink); } }
 
 table.ref { table-layout: fixed; }
 table.ref tbody th { width: auto; overflow-wrap: anywhere; }
@@ -373,6 +373,31 @@ table.ref th:nth-child(3), table.ref td:last-child { width: 18%; }
 
 /* Interface chrome is not text to select or images to drag. Reading text stays selectable. */
 img, svg { -webkit-user-drag: none; user-drag: none; }
-img, .bar, .ipad, .hint, .button, .sounds li, .foot img { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+img, .bar__logo, .hint, .button, .ipad__body, .foot img { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .panel, .panel * { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 .ipad figcaption { -webkit-user-select: text; user-select: text; }
+.bar__nav { -webkit-user-select: text; user-select: text; }
+
+button { font: inherit; }
+.knob:focus-visible, .key:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--led); }
+.knob__dial { pointer-events: none; }
+
+/* Phones: a larger panel scrolls sideways so knobs, switches and keys reach touch size. */
+@media (max-width: 820px) {
+  .panel { min-width: 1180px; }
+  .toggle::after, .pad::after, .hit::after { content: ""; position: absolute; inset: -12px; }
+  .pad, .hit, .toggle { position: absolute; }
+  .ipad__screen { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+}
+
+/* The device frame costs 36px of a 375px screen, so phones get the bare screen. */
+@media (max-width: 520px) {
+  .ipad__body { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+  .ipad__screen { padding: 0; border-radius: 12px; }
+  .ipad__screen::before { display: none; }
+}
+@media (forced-colors: active) {
+  .knob:focus-visible, .key:focus-visible, .pad:focus-visible, .toggle:focus-visible { outline: 2px solid Highlight; }
+}
+.skip { position: absolute; left: 8px; top: -60px; z-index: 10; padding: 10px 14px; background: var(--ink); color: #f1efe9; font-weight: 700; text-decoration: none; }
+.skip:focus { top: 8px; }

@@ -60,7 +60,7 @@ const KNOBS = [
   { id: "shape2", label: "VCO 2 SHAPE", x: 389, y: 315, r: 30, v: 0.1, fmt: fmtPct },
   { id: "crossMod", label: "CROSS MOD", x: 170, y: 459, r: 30, v: 0, fmt: fmtPct },
   { id: "pitchEg", label: "PITCH EG", x: 243, y: 459, r: 30, v: 0.5, zero: 0.5, fmt: (v) => `${((v - 0.5) * 96).toFixed(1)} ST` },
-  { id: "hiPass", label: "DELAY HI PASS", x: 1382, y: 171, r: 30, v: 0, fmt: fmtPct },
+  { id: "hiPass", label: "DELAY HI PASS", x: 1382, y: 171, r: 30, v: 0, fmt: (v) => { const h = 20000 * v ** 3; return h < 1 ? "OFF" : h >= 1000 ? `${(h / 1000).toFixed(1)} kHz` : `${Math.round(h)} Hz`; } },
 ];
 
 // Toggles: wave (saw, triangle, square) and octave (16', 8', 4', 2').
@@ -123,6 +123,8 @@ const button = (cls, label, x, y, w, h) => {
 
 // ---------- display ----------
 const lcd = make("div", "lcd");
+lcd.setAttribute("role", "status");
+lcd.setAttribute("aria-live", "polite");
 place(lcd, 590, 25, 215, 48);
 const lcdTitle = make("span", "lcd__t", lcd);
 const lcdValue = make("span", "lcd__v", lcd);
@@ -136,35 +138,52 @@ const showLcd = (title, value) => {
   lcdTimer = setTimeout(idleLcd, 1600);
 };
 
-// ---------- sound: recordings of the real DIALOGUE engine (tools/render-samples.py) ----------
 // ---------- live engine ----------
 let ac, node;
 let ids = [];
 let ev = [];
 const queue = [];
-const send = (m) => (node ? node.port.postMessage(m) : queue.push(m));
+let failed = false;
+const send = (m) => { if (node) node.port.postMessage(m); else if (!failed) queue.push(m); };
+const fail = (e) => {
+  console.error(e);
+  failed = true;
+  queue.length = 0;
+  ac?.close();
+  ac = undefined;
+  showLcd("AUDIO", "UNAVAILABLE");
+};
 const audio = () => {
   if (ac) return ac;
+  failed = false;
   ac = new AudioContext({ latencyHint: "interactive" });
+  const context = ac;
   (async () => {
-    await ac.audioWorklet.addModule("assets/engine/worklet.js?v=9");
-    const module = await WebAssembly.compile(await (await fetch("assets/engine/dialogue.wasm?v=9")).arrayBuffer());
-    const n = new AudioWorkletNode(ac, "dialogue", { outputChannelCount: [2], processorOptions: { module, rate: ac.sampleRate } });
-    const gain = new GainNode(ac, { gain: 3 });
-    const limiter = new DynamicsCompressorNode(ac, { threshold: -10, knee: 6, ratio: 12, attack: 0.002, release: 0.1 });
-    n.connect(gain).connect(limiter).connect(ac.destination);
+    await context.audioWorklet.addModule("assets/engine/worklet.js?v=13");
+    const res = await fetch("assets/engine/dialogue.wasm?v=13");
+    if (!res.ok) throw new Error(`engine ${res.status}`);
+    const module = await WebAssembly.compile(await res.arrayBuffer());
+    const n = new AudioWorkletNode(context, "dialogue", { outputChannelCount: [2], processorOptions: { module, rate: context.sampleRate } });
+    n.onprocessorerror = fail;
+    const gain = new GainNode(context, { gain: 3 });
+    const limiter = new DynamicsCompressorNode(context, { threshold: -10, knee: 6, ratio: 12, attack: 0.002, release: 0.1 });
+    n.connect(gain).connect(limiter).connect(context.destination);
     n.port.onmessage = ({ data }) => {
       if (data.t !== "ready") return;
       node = n;
       n.port.postMessage({ t: "all", v: ev });
       queue.splice(0).forEach((m) => n.port.postMessage(m));
     };
-  })().catch((e) => { console.error(e); showLcd("AUDIO", "NOT AVAILABLE"); });
+  })().catch(fail);
   return ac;
 };
+// iOS only lets a context start from a completed tap, so resume on every click and key press.
+const wake = () => { if (ac && ac.state !== "running") ac.resume(); };
+window.addEventListener("pointerup", wake);
+window.addEventListener("keydown", wake);
 const setEngine = (id, value) => {
   const i = ids.indexOf(id);
-  if (i < 0) return;
+  if (i < 0 || !Number.isFinite(value)) return;
   ev[i] = value;
   send({ t: "p", i, v: value });
 };
@@ -172,6 +191,13 @@ const lerpLog = (v, [lo, hi]) => lo * (hi / lo) ** v;
 const baseMidi = () => 48 + (state.octave - 2) * 12;
 
 // Knob position (0..1) to the engine's own units, and back for presets.
+const taper = (lo, hi, skew) => [(v) => lo + (hi - lo) * v ** (1 / skew), (r) => clamp(((r - lo) / (hi - lo)) ** skew)];
+const T_ATK = taper(0.001, 8, 0.3);
+const T_REL = taper(0.005, 8, 0.3);
+const T_CUT = taper(20, 20000, 0.25);
+const T_DEL = taper(0.01, 1.5, 0.5);
+const T_LFO = taper(0.05, 20, 0.35);
+const T_HP = taper(0, 20000, 0.25);
 const ENGINE = {
   master: ["gain", (v) => v, (r) => r],
   tempo: ["bpm", bpmOf, (r) => (r - 20) / 280],
@@ -180,29 +206,40 @@ const ENGINE = {
   mix1: ["level1", (v) => v, (r) => r],
   mix2: ["level2", (v) => v, (r) => r],
   noise: ["noise", (v) => v, (r) => r],
-  cutoff: ["cutoff", cutoffHz, (r) => Math.log(r / 20) / Math.log(1000)],
+  cutoff: ["cutoff", T_CUT[0], T_CUT[1]],
   res: ["resonance", (v) => v, (r) => r],
   egInt: ["egAmount", (v) => v * 16 - 8, (r) => (r + 8) / 16],
-  aA: ["attack", (v) => lerpLog(v, T_ATTACK), (r) => Math.log(r / T_ATTACK[0]) / Math.log(T_ATTACK[1] / T_ATTACK[0])],
-  aD: ["decay", (v) => lerpLog(v, T_SLOW), (r) => Math.log(r / T_SLOW[0]) / Math.log(T_SLOW[1] / T_SLOW[0])],
+  aA: ["attack", T_ATK[0], T_ATK[1]],
+  aD: ["decay", T_REL[0], T_REL[1]],
   aS: ["sustain", (v) => v, (r) => r],
-  aR: ["release", (v) => lerpLog(v, T_SLOW), (r) => Math.log(r / T_SLOW[0]) / Math.log(T_SLOW[1] / T_SLOW[0])],
-  fA: ["egAttack", (v) => lerpLog(v, T_ATTACK), (r) => Math.log(r / T_ATTACK[0]) / Math.log(T_ATTACK[1] / T_ATTACK[0])],
-  fD: ["egDecay", (v) => lerpLog(v, T_SLOW), (r) => Math.log(r / T_SLOW[0]) / Math.log(T_SLOW[1] / T_SLOW[0])],
+  aR: ["release", T_REL[0], T_REL[1]],
+  fA: ["egAttack", T_ATK[0], T_ATK[1]],
+  fD: ["egDecay", T_REL[0], T_REL[1]],
   fS: ["egSustain", (v) => v, (r) => r],
-  fR: ["egRelease", (v) => lerpLog(v, T_SLOW), (r) => Math.log(r / T_SLOW[0]) / Math.log(T_SLOW[1] / T_SLOW[0])],
-  dTime: ["delayTime", (v) => lerpLog(v, [0.01, 1.5]), (r) => Math.log(r / 0.01) / Math.log(150)],
+  fR: ["egRelease", T_REL[0], T_REL[1]],
+  dTime: ["delayTime", T_DEL[0], T_DEL[1]],
   dFb: ["delayFeedback", (v) => v * 0.9, (r) => r / 0.9],
   dMix: ["delayMix", (v) => v * 0.7, (r) => r / 0.7],
   depth: ["voiceDepth", (v) => v, (r) => r],
-  lfoRate: ["lfoRate", (v) => 0.05 * 400 ** v, (r) => Math.log(r / 0.05) / Math.log(400)],
+  lfoRate: ["lfoRate", T_LFO[0], T_LFO[1]],
   lfoInt: ["lfoDepth", (v) => v * 4, (r) => r / 4],
   shape1: ["shape1", (v) => v, (r) => r],
   shape2: ["shape2", (v) => v, (r) => r],
   crossMod: ["crossMod", (v) => v, (r) => r],
   pitchEg: ["pitchEg", (v) => v * 96 - 48, (r) => (r + 48) / 96],
-  hiPass: ["delayHighPass", (v) => 20000 * v ** 3, (r) => (r / 20000) ** (1 / 3)],
+  hiPass: ["delayHighPass", T_HP[0], T_HP[1]],
 };
+
+const fmtSec = (sec) => (sec < 1 ? `${(sec * 1000).toFixed(sec < 0.01 ? 1 : 0)} ms` : `${sec.toFixed(2)} s`);
+const fmtHz = (h) => (h >= 1000 ? `${(h / 1000).toFixed(2)} kHz` : `${Math.round(h)} Hz`);
+KNOBS.forEach((k) => {
+  if (!ENGINE[k.id]) return;
+  const to = ENGINE[k.id][1];
+  if (["aA", "aD", "aR", "fA", "fD", "fR", "dTime"].includes(k.id)) k.fmt = (v) => fmtSec(to(v));
+  if (k.id === "cutoff") k.fmt = (v) => fmtHz(to(v));
+  if (k.id === "lfoRate") k.fmt = (v) => `${to(v).toFixed(2)} HZ`;
+  if (k.id === "hiPass") k.fmt = (v) => (to(v) < 1 ? "OFF" : fmtHz(to(v)));
+});
 
 const sounding = new Map();
 const noteOn = (id, midi, velocity = 0.85) => {
@@ -228,6 +265,7 @@ const setParam = (k, v, announce = true) => {
   p[k.id] = clamp(v);
   k.dial.style.transform = `rotate(${angle(p[k.id])}deg)`;
   k.el.setAttribute("aria-valuenow", Math.round(p[k.id] * 100));
+  k.el.setAttribute("aria-valuetext", k.fmt ? k.fmt(p[k.id]) : depthReadout(state.mode, p[k.id], bpm()).join(" "));
   if (ENGINE[k.id]) setEngine(ENGINE[k.id][0], ENGINE[k.id][1](p[k.id]));
   if (!announce) return;
   if (k.id === "depth") {
@@ -265,14 +303,20 @@ KNOBS.forEach((k) => {
   const end = () => { startY = undefined; el.classList.remove("is-drag"); };
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", end);
-  el.addEventListener("dblclick", () => setParam(k, k.zero ?? 0));
+  el.addEventListener("dblclick", () => {
+    const [id, , fromRaw] = ENGINE[k.id] ?? [];
+    const stored = id && bank ? bank.presets[state.preset].params[id] : undefined;
+    setParam(k, stored === undefined ? (k.zero ?? 0) : clamp(fromRaw(stored)));
+  });
   el.addEventListener("keydown", (e) => {
-    const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+    const jump = { Home: 0, End: 1 }[e.key];
+    if (jump !== undefined) { e.preventDefault(); setParam(k, jump); return; }
+    const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
     if (!step) return;
     e.preventDefault();
     setParam(k, p[k.id] + step * (e.shiftKey ? 0.1 : 0.02));
   });
-  views.push(() => { k.dial.style.transform = `rotate(${angle(p[k.id])}deg)`; el.setAttribute("aria-valuenow", Math.round(p[k.id] * 100)); });
+  views.push(() => { k.dial.style.transform = `rotate(${angle(p[k.id])}deg)`; el.setAttribute("aria-valuenow", Math.round(p[k.id] * 100)); el.setAttribute("aria-valuetext", k.fmt ? k.fmt(p[k.id]) : depthReadout(state.mode, p[k.id], bpm()).join(" ")); });
 });
 
 // ---------- toggles ----------
@@ -285,8 +329,11 @@ TOGGLES.forEach((t) => {
     thumb.style.top = `${((2 + sw[t.id] * ((t.h - t.w) / (t.n - 1))) / t.h) * 100}%`;
     el.setAttribute("aria-label", `${t.label}: ${t.names[sw[t.id]]}`);
   };
-  el.addEventListener("click", () => {
-    sw[t.id] = (sw[t.id] + 1) % t.n;
+  el.addEventListener("click", (e) => {
+    // A mouse or touch tap moves the lever toward the tapped half; the keyboard cycles.
+    const r = el.getBoundingClientRect();
+    const dir = e.detail > 0 ? (e.clientY < r.top + r.height / 2 ? -1 : 1) : 1;
+    sw[t.id] = e.detail > 0 ? Math.min(t.n - 1, Math.max(0, sw[t.id] + dir)) : (sw[t.id] + 1) % t.n;
     setEngine(t.eng, toEngine(t, sw[t.id]));
     draw();
     showLcd(t.label, t.names[sw[t.id]]);
@@ -399,14 +446,17 @@ const loadPreset = (i) => {
   const vm = pr.params.voiceMode;
   state.mode = vm === 0 ? (pr.params.arp > 0.5 ? 6 : 0) : vm - 1;
   sounding.clear();
-  send({ t: "r" });
+  state.hold = false;
+  state.bend = 0;
+  bendThumb.style.left = `${((834 - 24) / W) * 100}%`;
   send({ t: "all", v: ev });
+  send({ t: "r" });
   refresh();
   showLcd("PATCH", pr.name);
 };
 const prev = button("hit", "Previous patch", 815, 29, 40, 40);
 const next = button("hit", "Next patch", 864, 29, 40, 40);
-const init = button("hit", "First patch", 1139, 38, 58, 34);
+const init = button("hit", "Init patch", 1139, 38, 58, 34);
 prev.addEventListener("click", () => loadPreset(state.preset - 1));
 next.addEventListener("click", () => loadPreset(state.preset + 1));
 init.addEventListener("click", () => loadPreset(8));
@@ -423,6 +473,9 @@ place(bendThumb, 834 - 24, 596 - 24, 48);
 bendThumb.tabIndex = 0;
 bendThumb.setAttribute("role", "slider");
 bendThumb.setAttribute("aria-label", "Pitch bend");
+bendThumb.setAttribute("aria-valuemin", "-100");
+bendThumb.setAttribute("aria-valuemax", "100");
+bendThumb.setAttribute("aria-valuenow", "0");
 let bendDrag = false;
 const setBend = (x) => {
   const r = root.getBoundingClientRect();
@@ -430,12 +483,16 @@ const setBend = (x) => {
   state.bend = Math.max(-1, Math.min(1, (px - 834) / 83));
   bendThumb.style.left = `${((834 + state.bend * 83 - 24) / W) * 100}%`;
   sendBend();
+  bendThumb.setAttribute("aria-valuenow", String(Math.round(state.bend * 100)));
   showLcd("PITCH BEND", `${(state.bend * 2).toFixed(1)} ST`);
 };
-bendThumb.addEventListener("pointerdown", (e) => { bendThumb.setPointerCapture(e.pointerId); bendDrag = true; audio(); });
+let bendFrame = 0;
+bendThumb.addEventListener("pointerdown", (e) => { cancelAnimationFrame(bendFrame); bendThumb.setPointerCapture(e.pointerId); bendDrag = true; audio(); });
 bendThumb.addEventListener("pointermove", (e) => { if (bendDrag) setBend(e.clientX); });
 const bendRelease = () => {
+  if (!bendDrag) return;
   bendDrag = false;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { state.bend = 0; bendThumb.style.left = `${((834 - 24) / W) * 100}%`; sendBend(); return; }
   const from = state.bend;
   const t0 = performance.now();
   const back = (now) => {
@@ -443,12 +500,22 @@ const bendRelease = () => {
     state.bend = from * (1 - k);
     bendThumb.style.left = `${((834 + state.bend * 83 - 24) / W) * 100}%`;
     sendBend();
-    if (k < 1) requestAnimationFrame(back);
+    if (k < 1) bendFrame = requestAnimationFrame(back);
   };
-  requestAnimationFrame(back);
+  bendFrame = requestAnimationFrame(back);
 };
 bendThumb.addEventListener("pointerup", bendRelease);
 bendThumb.addEventListener("pointercancel", bendRelease);
+bendThumb.addEventListener("keydown", (e) => {
+  const to = { ArrowLeft: state.bend - 0.1, ArrowDown: state.bend - 0.1, ArrowRight: state.bend + 0.1, ArrowUp: state.bend + 0.1, Home: 0, Escape: 0 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  state.bend = Math.max(-1, Math.min(1, to));
+  bendThumb.style.left = `${((834 + state.bend * 83 - 24) / W) * 100}%`;
+  sendBend();
+  bendThumb.setAttribute("aria-valuenow", String(Math.round(state.bend * 100)));
+  showLcd("PITCH BEND", `${(state.bend * 2).toFixed(1)} ST`);
+});
 
 // ---------- keyboard ----------
 const WHITE = 22;
@@ -493,29 +560,37 @@ const addKey = (offset) => {
 for (let o = 0; o <= 36; o += 1) if (!IS_BLACK[o % 12]) addKey(o);
 for (let o = 0; o <= 36; o += 1) if (IS_BLACK[o % 12] && Math.floor(o / 12) * 7 + WHITE_OF[o % 12] + 1 < WHITE) addKey(o);
 
+// Physical key positions (KeyboardEvent.code), so any keyboard layout plays the same notes.
+const COMPUTER = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16, Quote: 17 };
+const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+const pressed = new Map();
+const releaseKey = (code) => {
+  const o = pressed.get(code);
+  if (o === undefined) return;
+  pressed.delete(code);
+  noteOff(`k${o}`);
+  keyEls.get(o)?.classList.remove("is-down");
+};
 window.addEventListener("keydown", (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  if (e.key === "z" || e.key === "x") { state.octave = Math.min(4, Math.max(0, state.octave + (e.key === "x" ? 1 : -1))); refresh(); }
-});
-const COMPUTER = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ";": 16, "'": 17 };
-const down = new Set();
-window.addEventListener("keydown", (e) => {
-  const o = COMPUTER[e.key.toLowerCase()];
-  if (o === undefined || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  down.add(e.key);
+  if (e.metaKey || e.ctrlKey || e.altKey || typing()) return;
+  if (e.code === "KeyZ" || e.code === "KeyX") { state.octave = Math.min(4, Math.max(0, state.octave + (e.code === "KeyX" ? 1 : -1))); refresh(); return; }
+  const o = COMPUTER[e.code];
+  if (o === undefined) return;
+  e.preventDefault();
+  if (e.repeat || pressed.has(e.code)) return;
+  pressed.set(e.code, o);
   keyEls.get(o)?.classList.add("is-down");
   noteOn(`k${o}`, baseMidi() + o);
   record(o);
 });
-window.addEventListener("keyup", (e) => {
-  const o = COMPUTER[e.key.toLowerCase()];
-  if (o === undefined || !down.delete(e.key)) return;
-  noteOff(`k${o}`);
-  keyEls.get(o)?.classList.remove("is-down");
-});
+window.addEventListener("keyup", (e) => releaseKey(e.code));
+const releaseAll = () => { [...pressed.keys()].forEach(releaseKey); [...sounding.keys()].forEach((id) => noteOff(id)); keyEls.forEach((el) => el.classList.remove("is-down")); };
+window.addEventListener("blur", releaseAll);
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
 
 root.addEventListener("pointerdown", () => document.body.classList.add("touched"), { once: true });
 window.addEventListener("keydown", () => document.body.classList.add("touched"), { once: true });
 refresh();
-fetch("assets/presets.json").then((r) => r.json()).then((b) => { bank = b; ids = b.ids; loadPreset(8); });
-window.dialogue = { state, p, sw };
+showLcd("LOADING", "PATCHES");
+fetch("assets/presets.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((b) => { bank = b; ids = b.ids; loadPreset(8); }).catch(() => showLcd("PATCHES", "NOT AVAILABLE"));
+window.dialogue = { state, p, sw, engine: () => Object.fromEntries(ids.map((id, i) => [id, ev[i]])) };
