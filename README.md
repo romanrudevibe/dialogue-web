@@ -27,3 +27,5 @@ python3 -m http.server 8765   # then open http://localhost:8765
 - Cache busting: bump `?v=` in `index.html` (styles, panel) and `manual.html` (styles), and in `panel.js` (worklet, wasm), whenever those files change.
 - `manual.html` is a separate page built from `assets/DIALOGUE-User-Manual-EN.pdf`. Regenerate it by hand when the manual changes.
 - Background `assets/metal.jpg` was generated in Weave (brushed aluminium, no product shown).
+
+- Favicon and share image: `favicon.svg` is the app mark from the logo; `assets/og.jpg` (1200x630) is rendered from `tools/og.html` with headless Chrome. The `og:` URLs in `index.html` and `manual.html` are absolute and name the current domain; change them if the domain moves.
