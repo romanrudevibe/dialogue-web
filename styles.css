@@ -360,3 +360,8 @@ table:last-child, .doc__body section:last-child table:last-child { border-bottom
 .price { color: var(--muted); font-size: 15px; }
 .button:disabled { opacity: .55; cursor: not-allowed; }
 .button:disabled:hover { background: var(--ink); }
+
+table.ref { table-layout: fixed; }
+table.ref tbody th { width: auto; overflow-wrap: anywhere; }
+table.ref th:nth-child(1) { width: 34%; }
+table.ref th:nth-child(3), table.ref td:last-child { width: 18%; }
