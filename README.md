@@ -8,7 +8,7 @@ python3 -m http.server 8765   # then open http://localhost:8765
 
 - `panel.js` ports `voiceDepthReadout` from the app. Keep the wording in sync.
 - `assets/logo.svg` and the panel images are exported from the app itself, not redrawn.
-- Font: Archivo (variable, self-hosted).
+- Font: Archivo (variable, self-hosted, Latin subset, weights 400 to 700, 27 KB).
 
 ## TODO before launch
 

@@ -7,7 +7,7 @@
 <meta name="description" content="DIALOGUE is a four-voice polyphonic synthesizer for Mac and iPad. Eight voice modes, a 16-step sequencer, Audio Unit and VST3. Play it in your browser.">
 <meta name="theme-color" content="#c9cac7">
 <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=13">
+<link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
 <a class="skip" href="#depth">Skip the synth panel</a>
@@ -19,8 +19,8 @@
   <nav class="bar__nav" aria-label="Sections">
     <a href="#depth">Depth</a>
     <a href="#sounds">Sounds</a>
-    <a href="manual.html">Manual</a>
     <a href="#buy">Buy</a>
+    <a class="bar__page" href="manual.html">Manual</a>
   </nav>
 </header>
 
@@ -31,22 +31,25 @@
       <h1 id="top-h">Eight voice modes.<br>One Depth knob.</h1>
       <div class="stage__side">
         <p>A four-voice polyphonic synthesizer for Mac and iPad, with a 16-step sequencer. Standalone, Audio Unit and VST3.</p>
-        <p class="note"><span class="led" aria-hidden="true"></span>Version 0.2.11, listening preview.</p>
+        <p class="note">Version 0.2.11, listening preview.</p>
       </div>
     </div>
 
     <figure class="ipad">
-      <p class="hint" aria-hidden="true"><span class="led"></span>It plays. Touch anything, swipe sideways.</p>
+      <p class="hint" aria-hidden="true">It plays. Touch anything, swipe sideways.</p>
       <div class="ipad__body">
         <div class="ipad__screen">
           <div class="panel" data-panel>
-            <img
+            <picture>
+              <source type="image/webp" srcset="assets/panel-724.webp 724w, assets/panel-1448.webp 1448w, assets/panel-2896.webp 2896w" sizes="(min-width: 1240px) 1160px, 100vw">
+              <img
               fetchpriority="high"
               src="assets/panel-1448.jpg"
               srcset="assets/panel-724.jpg 724w, assets/panel-1448.jpg 1448w, assets/panel-2896.jpg 2896w"
               sizes="(min-width: 1240px) 1160px, 100vw"
               width="1448" height="1086"
               alt="The DIALOGUE front panel on an iPad: oscillators, filter, envelopes, delay, eight voice modes, a 16-step sequencer and a keyboard.">
+            </picture>
           </div>
         </div>
       </div>
@@ -82,17 +85,9 @@
   <section class="block" id="sounds" aria-labelledby="sounds-h">
     <div class="block__text">
       <h2 id="sounds-h">26 factory sounds</h2>
-      <p>Eight come from the author and eighteen are basic timbres. A bank is a single .dialoguebank file.</p>
+      <p>Eight come from the author and eighteen are basic timbres. A bank is a single .dialoguebank file. Choose one to load it into the panel above and hear it.</p>
     </div>
-    <ul class="sounds" aria-label="Factory sounds">
-      <li>Alien</li><li>Analog Bass</li><li>Blue Organ</li><li>Heavy Chord</li>
-      <li>King Arthur Chords</li><li>Kwaken</li><li>Monotrone</li><li>The Chase</li>
-      <li>Classic Saw Bass</li><li>Round Sub Bass</li><li>Hollow Pulse Bass</li><li>Resonant Acid Bass</li>
-      <li>Octave Bass</li><li>Detuned Saw Lead</li><li>Pulse Lead</li><li>Soft Triangle Lead</li>
-      <li>Hard Sync Lead</li><li>Fifth Lead</li><li>Warm Saw Pad</li><li>Brass Stab</li>
-      <li>Soft Brass</li><li>Filtered Pluck</li><li>Short Synth Keys</li><li>Hollow Organ</li>
-      <li>Noise Sweep</li><li>Resonant S&amp;H-style Steps</li>
-    </ul>
+    <ul class="sounds" aria-label="Factory sounds"><li><button class="sound" type="button" data-sound="0">Alien</button></li><li><button class="sound" type="button" data-sound="1">Analog Bass</button></li><li><button class="sound" type="button" data-sound="2">Blue Organ</button></li><li><button class="sound" type="button" data-sound="3">Heavy Chord</button></li><li><button class="sound" type="button" data-sound="4">King Arthur Chords</button></li><li><button class="sound" type="button" data-sound="5">Kwaken</button></li><li><button class="sound" type="button" data-sound="6">Monotrone</button></li><li><button class="sound" type="button" data-sound="7">The Chase</button></li><li><button class="sound" type="button" data-sound="8">Classic Saw Bass</button></li><li><button class="sound" type="button" data-sound="9">Round Sub Bass</button></li><li><button class="sound" type="button" data-sound="10">Hollow Pulse Bass</button></li><li><button class="sound" type="button" data-sound="11">Resonant Acid Bass</button></li><li><button class="sound" type="button" data-sound="12">Octave Bass</button></li><li><button class="sound" type="button" data-sound="13">Detuned Saw Lead</button></li><li><button class="sound" type="button" data-sound="14">Pulse Lead</button></li><li><button class="sound" type="button" data-sound="15">Soft Triangle Lead</button></li><li><button class="sound" type="button" data-sound="16">Hard Sync Lead</button></li><li><button class="sound" type="button" data-sound="17">Fifth Lead</button></li><li><button class="sound" type="button" data-sound="18">Warm Saw Pad</button></li><li><button class="sound" type="button" data-sound="19">Brass Stab</button></li><li><button class="sound" type="button" data-sound="20">Soft Brass</button></li><li><button class="sound" type="button" data-sound="21">Filtered Pluck</button></li><li><button class="sound" type="button" data-sound="22">Short Synth Keys</button></li><li><button class="sound" type="button" data-sound="23">Hollow Organ</button></li><li><button class="sound" type="button" data-sound="24">Noise Sweep</button></li><li><button class="sound" type="button" data-sound="25">Resonant S&amp;H-style Steps</button></li></ul>
   </section>
 
   <section class="band" id="buy" aria-labelledby="buy-h">
@@ -118,9 +113,10 @@
 
 <footer class="foot">
   <img src="assets/logo.svg" alt="DIALOGUE" width="582" height="78">
+  <nav aria-label="Footer"><a href="manual.html">Manual</a><a href="assets/DIALOGUE-User-Manual-EN.pdf" download>Manual, PDF</a><a href="#top">Back to the synth</a></nav>
   <p class="small">An independent project. Not affiliated with any hardware maker.</p>
 </footer>
 
-<script src="panel.js?v=13" defer></script>
+<script src="panel.js?v=14" defer></script>
 </body>
 </html>

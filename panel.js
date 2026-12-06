@@ -588,6 +588,17 @@ const releaseAll = () => { [...pressed.keys()].forEach(releaseKey); [...sounding
 window.addEventListener("blur", releaseAll);
 document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
 
+// The sound list on the page loads a factory sound into the panel and plays a note.
+const soundButtons = [...document.querySelectorAll(".sound")];
+views.push(() => soundButtons.forEach((b, i) => b.setAttribute("aria-current", String(i === state.preset))));
+soundButtons.forEach((b) => b.addEventListener("click", () => {
+  if (!bank) return;
+  loadPreset(Number(b.dataset.sound));
+  root.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  noteOn("demo", baseMidi() + 4, 0.8);
+  setTimeout(() => noteOff("demo"), 900);
+}));
+
 root.addEventListener("pointerdown", () => document.body.classList.add("touched"), { once: true });
 window.addEventListener("keydown", () => document.body.classList.add("touched"), { once: true });
 refresh();
